@@ -30,7 +30,9 @@ export function NuevoRescateScreen({ route, navigation }: { route?: { params?: P
   const guardar = async () => {
     setGuardando(true);
     try {
-      const caso = await registrar.ejecutar(borrador, !online);
+      // Con hermanos no se sube hasta tenerlos todos: si no, la foto o el historial de uno
+      // pueden salir antes de que su caso exista en el servidor.
+      const caso = await registrar.ejecutar(borrador, !online || !!borrador.hermanos?.length);
       // El principal ya está guardado: si falla un hermano no se reintenta todo, para no duplicarlo.
       const hermanos = borrador.hermanos ?? [];
       const nombres = hermanos.map((h) => h.nombre.trim());
