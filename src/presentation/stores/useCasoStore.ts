@@ -141,6 +141,8 @@ export const useCasoStore = create<CasoState>((set, get) => ({
       const umbral = await leerUmbralConfigurado();
       const lista = await listarCasosPorUrgencia.ejecutar(umbral);
       set({ casos: lista, umbralDias: umbral, cargando: false });
+      // Con señal se sube enseguida; si falla (sin sesión o sin red) queda en la cola para el próximo intento.
+      if (!sinConexion) void casoRepository.sincronizar().then(() => get().cargarCasos(undefined, true)).catch(() => {});
       return nuevo;
     } catch (e: any) {
       set({ cargando: false, error: e?.message || 'Error al guardar rescate' });

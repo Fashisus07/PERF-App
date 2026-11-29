@@ -1,4 +1,4 @@
-import { sigueElCaso, Voluntario } from '../models/Ajustes';
+import { esMiCaso, Voluntario } from '../models/Ajustes';
 import { Caso, EstadoCaso, Urgencia, prioridadDeCaso } from '../models/Caso';
 
 export type FiltroUrgenciaCasos = 'todos' | Urgencia;
@@ -39,8 +39,7 @@ export function filtrarYOrdenarCasos(
 ): ResultadoFiltradoCasos {
   const { busqueda, filtroUrgencia, soloMios, estadoFiltro, orden, umbralDias, voluntario } = opciones;
 
-  const esCasoMio = (c: Caso) =>
-    sigueElCaso(c.quienSigueCaso, voluntario, c.coordinadorPerfilId);
+  const esCasoMio = (c: Caso) => esMiCaso(c, voluntario);
 
   const cantidadMios = casos.filter(esCasoMio).length;
   const deMios = soloMios ? casos.filter(esCasoMio) : casos;

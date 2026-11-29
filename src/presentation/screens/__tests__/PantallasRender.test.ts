@@ -44,6 +44,9 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('react-native', () => ({
+  Keyboard: { addListener: () => ({ remove: () => {} }) },
+  StatusBar: { currentHeight: 0 },
+  useWindowDimensions: () => ({ width: 400, height: 800 }),
   ActivityIndicator: () => React.createElement('span', null, 'Cargando'),
   Image: ({ source }: { source?: any }) =>
     React.createElement('img', {
@@ -146,9 +149,9 @@ describe('Renderizado de pantallas y componentes UI (.tsx)', () => {
       }),
     );
 
-    expect(html).toContain('Iniciar sesión');
-    expect(html).toContain('Ingresar como Voluntario Demo (Modo Offline)');
-    expect(html).toContain('Registrate como voluntario');
+    expect(html).toContain('Entrar');
+    expect(html).toContain('Probar sin cuenta');
+    expect(html).toContain('Sumate como voluntario');
   });
 
   test('AjustesScreen renderiza toggles, umbral y botón Guardar cambios', () => {

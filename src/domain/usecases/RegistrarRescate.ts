@@ -1,3 +1,4 @@
+import { idDeCreadorValido } from '../models/Ajustes';
 import {
   Caso,
   Especie,
@@ -32,7 +33,9 @@ export class RegistrarRescate {
     const ahora = Date.now();
     const especie: Especie = b.especie || 'Gato';
     const casoId = generarUUID();
-    const autorId = autor?.id?.trim() || undefined;
+    const idAutor = autor?.id?.trim();
+    // El servidor guarda el creador como uuid: un id local (sesión demo) no se manda.
+    const autorId = idDeCreadorValido(idAutor) ? idAutor : undefined;
     const autorNombre = autor?.nombre?.trim() || null;
 
     const testsFijos = testsPorEspecie(especie);
@@ -125,7 +128,7 @@ export class RegistrarRescate {
       creadoPorUserId: autorId,
       creadoPorNombre: autorNombre,
       esUrgente: prioridad.esUrgente,
-      syncStatus: sinConexion ? 'PENDING' : 'SYNCED',
+      syncStatus: 'PENDING', // siempre queda en la cola hasta que el motor lo confirme en el servidor
       updatedAt: ahora,
     };
 

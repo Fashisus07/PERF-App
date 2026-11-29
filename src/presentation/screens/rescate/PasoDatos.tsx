@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -80,6 +80,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   const [coordinadores, setCoordinadores] = useState<Coordinador[]>(COORDINADORES_FIJOS);
   const [intento, setIntento] = useState(false);
   const [fechasDespValidas, setFechasDespValidas] = useState(true);
+  const scrollRef = useRef<ScrollView>(null);
   const [avisoGps, setAvisoGps] = useState<string | null>(null);
   const faltan = faltantesDelRescate(b);
 
@@ -133,13 +134,15 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   const continuar = () => {
     if (faltan.length || !fechasDespValidas) {
       setIntento(true);
+      // El aviso de campos obligatorios está al final del formulario: se lleva la vista hasta ahí.
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
       return;
     }
     onContinuar();
   };
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scrollRef} style={styles.root} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.stepper}>
         <View style={styles.stepperRow}>
           <Pressable style={styles.volver} onPress={onVolverAFoto}>
