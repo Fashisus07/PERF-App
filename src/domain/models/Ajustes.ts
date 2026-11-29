@@ -83,6 +83,8 @@ export type Voluntario = {
   email?: string;
   telefono?: string;
   zona?: string; // zonas que cubre, separadas por coma
+  fotoUri?: string | null; // URI local o URL firmada lista para renderizar
+  fotoPath?: string | null; // Ruta en bucket Storage 'avatares'
   recursos?: string[];
   rol?: RolVoluntario;
   aprobado?: boolean;
@@ -99,16 +101,26 @@ export function idDeCreadorValido(id: string | null | undefined): id is string {
 
 /** "Mis casos": los que cargó el voluntario o en los que figura como responsable. */
 export function esMiCaso(
-  caso: { quienSigueCaso: string; creadoPorUserId?: string | null },
+  caso: { quienSigueCaso: string; creadoPorUserId?: string | null; coordinadorPerfilId?: string | null },
   voluntario: Pick<Voluntario, 'nombre' | 'id'> | null
 ): boolean {
   if (!voluntario) return false;
   if (idDeCreadorValido(voluntario.id) && caso.creadoPorUserId === voluntario.id) return true;
-  return sigueElCaso(caso.quienSigueCaso, voluntario);
+  return sigueElCaso(caso.quienSigueCaso, voluntario, caso.coordinadorPerfilId);
 }
 
-/** Un caso es "de" un voluntario si el nombre de quien lo sigue coincide con su nombre o su primer nombre. */
-export function sigueElCaso(quienSigue: string, voluntario: Pick<Voluntario, 'nombre'> | null): boolean {
+/**
+ * Un caso es "de" un voluntario si el coordinador responsable enlaza con su perfilId,
+ * o (compatibilidad con registros previos) si el nombre coincide con su nombre o primer nombre.
+ */
+export function sigueElCaso(
+  quienSigue: string,
+  voluntario: Pick<Voluntario, 'nombre' | 'id'> | null,
+  coordinadorPerfilId?: string | null
+): boolean {
+  if (voluntario?.id && coordinadorPerfilId && voluntario.id === coordinadorPerfilId) {
+    return true;
+  }
   const sigue = quienSigue.trim().toLowerCase();
   const nombre = (voluntario?.nombre ?? '').trim().toLowerCase();
   if (!sigue || !nombre) return false;
