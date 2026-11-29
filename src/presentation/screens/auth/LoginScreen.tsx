@@ -47,10 +47,12 @@ export function LoginScreen({ onLogin, onRegistro, onRecuperarClave }: Props) {
   const online = useOnline();
   const { height: alto } = useWindowDimensions();
   // Todo entra en una sola pantalla: solo se puede desplazar mientras el teclado está abierto.
-  const [tecladoVisible, setTecladoVisible] = useState(false);
+  // Con el teclado abierto se oculta la foto y se deja su alto libre abajo, para que no tape los campos.
+  const [altoTeclado, setAltoTeclado] = useState(0);
+  const tecladoVisible = altoTeclado > 0;
   useEffect(() => {
-    const abre = Keyboard.addListener('keyboardDidShow', () => setTecladoVisible(true));
-    const cierra = Keyboard.addListener('keyboardDidHide', () => setTecladoVisible(false));
+    const abre = Keyboard.addListener('keyboardDidShow', (e) => setAltoTeclado(e.endCoordinates.height));
+    const cierra = Keyboard.addListener('keyboardDidHide', () => setAltoTeclado(0));
     return () => {
       abre.remove();
       cierra.remove();
@@ -110,14 +112,16 @@ export function LoginScreen({ onLogin, onRegistro, onRecuperarClave }: Props) {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: Math.max(top, StatusBar.currentHeight ?? 0) + 16, paddingBottom: bottom + 12 }]}
+        contentContainerStyle={[styles.content, { paddingTop: Math.max(top, StatusBar.currentHeight ?? 0) + 16, paddingBottom: bottom + 12 + altoTeclado }]}
         keyboardShouldPersistTaps="handled"
         scrollEnabled={tecladoVisible}
         bounces={false}
         overScrollMode="never"
         showsVerticalScrollIndicator={false}
       >
-        <Image source={require('../../../../assets/images/casos/tigre.jpg')} style={[styles.banner, { height: Math.round(Math.min(240, Math.max(110, alto * 0.24))) }]} resizeMode="cover" />
+        {!tecladoVisible && (
+          <Image source={require('../../../../assets/images/casos/tigre.jpg')} style={[styles.banner, { height: Math.round(Math.min(240, Math.max(110, alto * 0.24))) }]} resizeMode="cover" />
+        )}
 
         <View style={styles.hero}>
           <View style={styles.brandRow}>
