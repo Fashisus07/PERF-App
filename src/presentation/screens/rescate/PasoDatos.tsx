@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -26,7 +26,7 @@ import {
   testsPorEspecie,
   Vulnerabilidad,
 } from '../../../domain/models/Caso';
-import { BorradorRescate, faltantesDelRescate } from '../../../domain/models/Rescate';
+import { BorradorRescate, faltantesDelRescate, problemaConHermanos } from '../../../domain/models/Rescate';
 import { calcularPrioridadCasoUseCase } from '../../../domain/usecases/CalcularPrioridadCasoUseCase';
 import { PlanDesparasitacionCard } from '../../components/PlanDesparasitacionCard';
 import { SelectorRelacionesAnimal } from '../../components/SelectorRelacionesAnimal';
@@ -34,11 +34,12 @@ import { useUbicacion } from '../../hooks/useUbicacion';
 import { useCasoStore } from '../../stores/useCasoStore';
 import { colors, fonts } from '../../theme';
 import { SegmentosPaso } from './BarraRescate';
+import { FichasHermanos } from './FichasHermanos';
+import { FotoAnimal } from './FotoAnimal';
 
 type Props = {
   borrador: BorradorRescate;
   onCambio: (cambios: Partial<BorradorRescate>) => void;
-  onVolverAFoto: () => void;
   onContinuar: () => void;
 };
 
@@ -73,7 +74,7 @@ const VULNERABILIDADES: { key: Vulnerabilidad; label: string; desc: string; icon
 
 const RESULTADOS_TEST_OPCIONES: ResultadoTestViral[] = ['PENDIENTE', 'NEGATIVO', 'POSITIVO', 'NO_APLICA'];
 
-export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }: Props) {
+export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
   const gps = useUbicacion();
   const casosExistentes = useCasoStore((s) => s.casos);
   const obtenerCoordinadores = useCasoStore((s) => s.obtenerCoordinadores);
@@ -83,6 +84,15 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   const scrollRef = useRef<ScrollView>(null);
   const [avisoGps, setAvisoGps] = useState<string | null>(null);
   const faltan = faltantesDelRescate(b);
+  const [fechasHermanosMal, setFechasHermanosMal] = useState<string[]>([]);
+  const validarFechasHermano = useCallback((clave: string, validas: boolean) => {
+    setFechasHermanosMal((previas) => {
+      if (validas === !previas.includes(clave)) return previas;
+      return validas ? previas.filter((c) => c !== clave) : [...previas, clave];
+    });
+  }, []);
+  const problemaHermanos =
+    problemaConHermanos(b) ?? (fechasHermanosMal.length ? 'Revisá las fechas de desparasitación de los hermanos.' : null);
 
   useEffect(() => {
     obtenerCoordinadores()
@@ -132,7 +142,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   });
 
   const continuar = () => {
-    if (faltan.length || !fechasDespValidas) {
+    if (faltan.length || !fechasDespValidas || problemaHermanos) {
       setIntento(true);
       // El aviso de campos obligatorios está al final del formulario: se lleva la vista hasta ahí.
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
@@ -145,37 +155,24 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
     <ScrollView ref={scrollRef} style={styles.root} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.stepper}>
         <View style={styles.stepperRow}>
-          <Pressable style={styles.volver} onPress={onVolverAFoto}>
-            <MaterialIcons name="arrow-back" size={18} color={colors.textMuted} />
-            <Text style={styles.volverText}>Paso 1 (Foto)</Text>
-          </Pressable>
-          <Text style={styles.pasoActual}>Paso 2 de 3</Text>
+          <Text style={styles.pasoActual}>Paso 1 de 2</Text>
           <Text style={styles.pasoSub}>Ficha Operativa</Text>
         </View>
-        <SegmentosPaso paso={2} />
+        <SegmentosPaso paso={1} total={2} />
       </View>
 
       {/* Tarjeta de Identificación */}
       <View style={styles.card}>
-        <View style={styles.fotoRow}>
-          {b.fotoUri ? (
-            <Image source={{ uri: b.fotoUri }} style={styles.foto} />
-          ) : (
-            <View style={[styles.foto, styles.fotoVacia]}>
-              <MaterialIcons name="pets" size={32} color={colors.textSubtle} />
-            </View>
-          )}
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.campoLabel}>Nombre provisorio del animal *</Text>
-            <TextInput
-              style={[styles.input, intento && !b.nombreProvisorio.trim() && styles.inputError]}
-              placeholder="Ej: Mora / Nube / Toby"
-              placeholderTextColor={colors.placeholder}
-              value={b.nombreProvisorio}
-              onChangeText={(nombreProvisorio) => onCambio({ nombreProvisorio })}
-            />
-          </View>
-        </View>
+        <FotoAnimal uri={b.fotoUri} onCambio={(fotoUri) => onCambio({ fotoUri })}>
+          <Text style={styles.campoLabel}>Nombre provisorio del animal *</Text>
+          <TextInput
+            style={[styles.input, intento && !b.nombreProvisorio.trim() && styles.inputError]}
+            placeholder="Ej: Mora / Nube / Toby"
+            placeholderTextColor={colors.placeholder}
+            value={b.nombreProvisorio}
+            onChangeText={(nombreProvisorio) => onCambio({ nombreProvisorio })}
+          />
+        </FotoAnimal>
 
         {/* Especie */}
         <View style={styles.campo}>
@@ -185,7 +182,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
               <Pressable
                 key={key}
                 style={[styles.chip, b.especie === key && styles.chipActivo]}
-                onPress={() => onCambio({ especie: key })}
+                onPress={() => onCambio({ especie: b.especie === key ? null : key })}
               >
                 <Text style={styles.chipEmoji}>{emoji}</Text>
                 <Text
@@ -202,14 +199,14 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
           {b.especie === 'Otro' && (
             <View style={{ gap: 8, marginTop: 6 }}>
               <Text style={styles.campoLabel}>¿Qué animal doméstico es? *</Text>
-              <View style={styles.chipsRow}>
+              <View style={styles.sugerencias}>
                 {ESPECIES_OTRO_SUGERIDAS.map((sug) => {
                   const activa = (b.especieDetalle ?? '').trim().toLowerCase() === sug.toLowerCase();
                   return (
                     <Pressable
                       key={sug}
-                      style={[styles.chip, activa && styles.chipActivo]}
-                      onPress={() => onCambio({ especieDetalle: sug })}
+                      style={[styles.chip, styles.chipSugerida, activa && styles.chipActivo]}
+                      onPress={() => onCambio({ especieDetalle: activa ? '' : sug })}
                     >
                       <Text style={[styles.chipTexto, activa && styles.chipActivoText]}>{sug}</Text>
                     </Pressable>
@@ -236,6 +233,18 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
             placeholderTextColor={colors.placeholder}
             value={b.edadEstimada}
             onChangeText={(edadEstimada) => onCambio({ edadEstimada })}
+          />
+        </View>
+
+        {/* Hermanos: se guardan junto con este caso, uno por nombre */}
+        <View style={styles.campo}>
+          <Text style={styles.campoLabel}>Hermanos de la camada (opcional)</Text>
+          <FichasHermanos
+            hermanos={b.hermanos ?? []}
+            especie={b.especie ?? 'Gato'}
+            edadComun={b.edadEstimada}
+            onCambio={(hermanos) => onCambio({ hermanos })}
+            onFechasValidas={validarFechasHermano}
           />
         </View>
 
@@ -326,7 +335,10 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={g.key}
                   style={[styles.chipTactil, seleccionado && styles.chipTactilActivo]}
-                  onPress={() => onCambio({ gravedadClinica: g.key, esUrgente: g.key === 'CRITICA' })}
+                  onPress={() => {
+                    const gravedadClinica = b.gravedadClinica === g.key ? 'MODERADA' : g.key;
+                    onCambio({ gravedadClinica, esUrgente: gravedadClinica === 'CRITICA' });
+                  }}
                   accessibilityRole="button"
                 >
                   <MaterialIcons
@@ -368,7 +380,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={v.key}
                   style={[styles.chipTactil, seleccionado && styles.chipTactilActivo]}
-                  onPress={() => onCambio({ vulnerabilidad: v.key })}
+                  onPress={() => onCambio({ vulnerabilidad: b.vulnerabilidad === v.key ? 'ESTABLE' : v.key })}
                   accessibilityRole="button"
                 >
                   <MaterialIcons
@@ -465,7 +477,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={coord.id}
                   style={[styles.chip, activo && styles.chipActivo]}
-                  onPress={() => onCambio({ quienSigueCaso: coord.nombre, coordinadorId: coord.id })}
+                  onPress={() => onCambio(activo ? { quienSigueCaso: '', coordinadorId: null } : { quienSigueCaso: coord.nombre, coordinadorId: coord.id })}
                 >
                   <Text
                     style={[
@@ -519,7 +531,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
               <Pressable
                 key={opcion}
                 style={[styles.chip, b.castrado === opcion && styles.chipActivo]}
-                onPress={() => onCambio({ castrado: opcion })}
+                onPress={() => onCambio({ castrado: b.castrado === opcion ? 'PENDIENTE' : opcion })}
               >
                 <Text
                   style={[
@@ -542,7 +554,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={opcion}
                   style={[styles.chipSmall, b.virales === opcion && styles.chipActivo]}
-                  onPress={() => onCambio({ virales: opcion })}
+                  onPress={() => onCambio({ virales: b.virales === opcion ? 'PENDIENTE' : opcion })}
                 >
                   <Text
                     style={[
@@ -579,7 +591,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                             onCambio({
                               resultadosTests: {
                                 ...(b.resultadosTests ?? {}),
-                                [t.id]: res,
+                                [t.id]: activo ? 'PENDIENTE' : res,
                               },
                             })
                           }
@@ -650,13 +662,13 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
         </View>
       </View>
 
-      {intento && (faltan.length > 0 || !fechasDespValidas) && (
+      {intento && (faltan.length > 0 || !fechasDespValidas || !!problemaHermanos) && (
         <View style={styles.errorBox}>
           <MaterialIcons name="error-outline" size={18} color={colors.urgente} />
           <Text style={styles.errorText}>
             {faltan.length > 0
               ? `Completá los campos obligatorios: ${faltan.join(', ')}.`
-              : 'Revisá las fechas exactas de desparasitación (DD/MM/AAAA).'}
+              : problemaHermanos ?? 'Revisá las fechas exactas de desparasitación (DD/MM/AAAA).'}
           </Text>
         </View>
       )}
@@ -781,6 +793,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contadorChipText: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted },
+  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Cada sugerencia ocupa lo que mide su palabra y las que no entran bajan de fila.
+  chipSugerida: { flex: 0, paddingHorizontal: 16 },
   chip: {
     flex: 1,
     height: 48, // Accesible > 48dp

@@ -3,6 +3,7 @@
 // se convierten en un Caso al momento de persistir en SQLite.
 
 import {
+  Caso,
   Especie,
   EstadoCastracion,
   EstadoVirales,
@@ -13,6 +14,33 @@ import {
 } from './Caso';
 
 export type Coordenadas = { latitud: number; longitud: number };
+
+/** Lo que se carga animal por animal: no se hereda del hermano. */
+export type FichaHermano = {
+  fotoUri?: string | null;
+  edadEstimada?: string;
+  gravedadClinica?: GravedadClinica;
+  vulnerabilidad?: Vulnerabilidad;
+  castrado?: EstadoCastracion;
+  virales?: EstadoVirales;
+  resultadosTests?: Record<string, ResultadoTestViral>;
+  fechaPrimeraDesparasitacion?: number | null;
+  fechaSegundaDesparasitacion?: number | null;
+  estadoVisible?: string;
+  personalidad?: string;
+};
+
+export const claveHermano = (nombre: string) => nombre.trim().toLowerCase();
+
+export type HermanoBorrador = FichaHermano & { id: string; nombre: string };
+
+/** Cada hermano necesita un nombre propio, distinto del resto y del primero. */
+export function problemaConHermanos(b: Pick<BorradorRescate, 'nombreProvisorio' | 'hermanos'>): string | null {
+  const hermanos = b.hermanos ?? [];
+  if (hermanos.some((h) => !h.nombre.trim())) return 'Ponele nombre a cada hermano, o quitalo.';
+  const nombres = [b.nombreProvisorio, ...hermanos.map((h) => h.nombre)].map(claveHermano).filter(Boolean);
+  return new Set(nombres).size < nombres.length ? 'Hay dos animales con el mismo nombre.' : null;
+}
 
 export interface BorradorRelacion {
   tipoRelacion: TipoRelacionAnimal;
@@ -46,7 +74,10 @@ export interface BorradorRescate {
   gravedadClinica: GravedadClinica;
   vulnerabilidad: Vulnerabilidad;
   esUrgente: boolean;
+  /** Hermanos agregados en la ficha, cada uno con su informe: se crea un caso por cada uno. */
+  hermanos?: HermanoBorrador[];
 }
+
 
 export const borradorVacio = (): BorradorRescate => ({
   fotoUri: null,
@@ -109,3 +140,49 @@ export function formatoFechaHoraCorta(fecha: number | string | Date): string {
 }
 
 export { ETIQUETA_ESPECIE } from './Caso';
+
+/** "Mora, Lolo; Coco" -> nombres limpios y sin repetir. */
+export function separarNombres(texto: string): string[] {
+  const nombres = texto.split(/[,;\n]/).map((n) => n.trim()).filter(Boolean);
+  return nombres.filter((n, i) => nombres.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i);
+}
+
+/**
+ * Un borrador por hermano, con lo que la camada comparte (lugar, tránsito, coordinador, historia,
+ * edad) y vinculado al caso ya guardado. La salud es de cada animal y arranca pendiente.
+ */
+export function borradoresDeHermanos(
+  caso: Caso,
+  nombres: string[],
+  fichas: Record<string, FichaHermano> = {}
+): BorradorRescate[] {
+  return nombres.map((nombreProvisorio): BorradorRescate => ({
+    ...borradorVacio(),
+    nombreProvisorio,
+    especie: caso.especie,
+    especieDetalle: caso.especieDetalle ?? '',
+    edadEstimada: caso.edadEstimada === 'Desconocida' ? '' : caso.edadEstimada,
+    historiaOrigen: caso.historiaOrigen,
+    barrio: caso.barrio,
+    coordenadas: caso.coordenadas ?? null,
+    quienSigueCaso: caso.quienSigueCaso,
+    coordinadorId: caso.coordinadorId ?? null,
+    transitoNombre: caso.transito.nombre,
+    transitoTelefono: caso.transito.telefono,
+    transitoCorreo: caso.transito.correo ?? '',
+    relacionesIniciales: [{ tipoRelacion: 'CAMADA_DE', casoDestinoId: caso.id, nombreDestino: caso.nombreProvisorio }],
+    ...fichas[claveHermano(nombreProvisorio)],
+    esUrgente: fichas[claveHermano(nombreProvisorio)]?.gravedadClinica === 'CRITICA',
+  }));
+}
+
+/** Una línea para ver de un vistazo qué se cargó de cada hermano. */
+export function resumenFichaHermano(ficha: FichaHermano, especie: Especie): string {
+  const gravedad = { CRITICA: 'Crítica', MODERADA: 'Moderada', LEVE: 'Leve', SANA: 'Sana' }[ficha.gravedadClinica ?? 'MODERADA'];
+  const castrado = { PENDIENTE: 'castración pendiente', SI: 'castrado', NO: 'sin castrar' }[ficha.castrado ?? 'PENDIENTE'];
+  const tests =
+    especie === 'Gato'
+      ? (ficha.virales ?? 'PENDIENTE') !== 'PENDIENTE'
+      : Object.values(ficha.resultadosTests ?? {}).some((r) => r !== 'PENDIENTE');
+  return [gravedad, castrado, tests ? 'tests cargados' : 'tests pendientes'].join(' · ');
+}

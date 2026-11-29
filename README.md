@@ -365,20 +365,17 @@ El archivo queda en `android/app/build/outputs/apk/release/app-release.apk` (uno
   - Accesos directos para agendar turno o solicitar cambio de estado.
 
 ### 3. Flujo "Nuevo Rescate" (`presentation/screens/rescate/`)
-Asistente guiado de 3 pasos con barra de progreso superior (`BarraRescate`):
-- **Paso 1: Foto (`PasoFoto`)**
-  - Visor en vivo con `CameraView` de `expo-camera`.
-  - Controles de flash (automático, activado, desactivado) y switch entre cámara frontal y trasera.
-  - Acceso alternativo a la galería multimedia del teléfono (`expo-image-picker`).
-  - Opción de "Omitir foto por urgencia" para situaciones críticas en la calle.
-- **Paso 2: Datos del Animal (`PasoDatos`)**
+Asistente guiado de 2 pasos con barra de progreso superior (`BarraRescate`):
+- **Paso 1: Datos del Animal (`PasoDatos`)**
+  - Foto de cada animal (`FotoAnimal`), opcional: cámara del teléfono o galería (`expo-image-picker`).
   - Registro individual por animal: nombre provisorio, especie (`Gato`, `Perro`, `Otro` con detalle libre y sugerencias), edad estimada, parentesco/camada opcional con otros animales, estado visible y temperamento.
+  - **Hermanos de la camada** (`FichasHermanos`): se suman con **"Agregar hermano"** y cada uno tiene su nombre, foto e informe; se crea un caso por animal, vinculado al primero. La salud no se copia de uno a otro.
   - Preguntas de triaje que calculan automáticamente la urgencia del caso según la especie.
   - Botón **"Capturar GPS puntual"**: obtiene coordenadas GPS mediante `expo-location` y resuelve calle y barrio sin guardar coordenadas crudas en el campo barrio.
-- **Paso 3: Confirmación (`PasoConfirmar`)**
+- **Paso 2: Confirmación (`PasoConfirmar`)**
   - Resumen completo de la información antes de guardar.
 - **Pantallas de Resultado:**
-  - `RescateGuardadoScreen`: confirmación con botón **"Registrar familiar / camada de ..."** para encadenar rescates emparentados sin recargar barrio ni tránsito.
+  - `RescateGuardadoScreen`: confirmación con botón **"Registrar familiar / camada de ..."** para encadenar rescates emparentados sin recargar barrio ni tránsito, y **"Agregar hermanos de ..."** para sumar varios solo con sus nombres.
   - `ErrorGuardadoScreen`: manejo de fallos con opción de reintentar sin perder los datos ingresados.
 
 ### 4. Cambio de Estado (`presentation/screens/estado/`)

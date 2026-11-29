@@ -133,11 +133,11 @@ export function EncabezadoRescate({ titulo, subtitulo, onCancelar }: Props) {
   );
 }
 
-// Tres segmentos que se van llenando según el paso actual.
-export function SegmentosPaso({ paso }: { paso: 1 | 2 | 3 }) {
+// Segmentos que se van llenando según el paso actual.
+export function SegmentosPaso({ paso, total }: { paso: number; total: number }) {
   return (
     <View style={styles.segmentos}>
-      {[1, 2, 3].map((n) => (
+      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
         <View key={n} style={[styles.segmento, n <= paso && styles.segmentoLleno]} />
       ))}
     </View>

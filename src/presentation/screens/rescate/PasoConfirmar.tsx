@@ -8,7 +8,7 @@ import {
   especieLegible,
   testsPorEspecie,
 } from '../../../domain/models/Caso';
-import { BorradorRescate } from '../../../domain/models/Rescate';
+import { BorradorRescate, resumenFichaHermano } from '../../../domain/models/Rescate';
 import { colors, fonts } from '../../theme';
 import { SegmentosPaso } from './BarraRescate';
 
@@ -27,14 +27,14 @@ export function PasoConfirmar({ borrador: b, sinConexion, guardando, onVolver, o
     <ScrollView style={styles.root} contentContainerStyle={styles.container}>
       <View style={styles.pasoRow}>
         <Text style={styles.pasoText}>
-          <Text style={styles.pasoBold}>Paso 3 de 3</Text> · Confirmación
+          <Text style={styles.pasoBold}>Paso 2 de 2</Text> · Confirmación
         </Text>
         <Pressable style={styles.volver} onPress={onVolver}>
           <MaterialIcons name="arrow-back" size={16} color={colors.text} />
           <Text style={styles.volverText}>Volver</Text>
         </Pressable>
       </View>
-      <SegmentosPaso paso={3} />
+      <SegmentosPaso paso={2} total={2} />
 
       <View style={styles.card}>
         <View style={styles.hero}>
@@ -98,6 +98,20 @@ export function PasoConfirmar({ borrador: b, sinConexion, guardando, onVolver, o
                 )}
               </View>
             </View>
+
+            {!!b.hermanos?.length && (
+              <View style={styles.fila}>
+                <MaterialIcons name="group-add" size={18} color={colors.primary} />
+                <View style={styles.filaInfo}>
+                  <Text style={styles.filaLabel}>Hermanos que se crean</Text>
+                  {b.hermanos.map((h) => (
+                    <Text key={h.id} style={styles.filaValor}>
+                      {h.nombre}: {resumenFichaHermano(h, b.especie ?? 'Gato')}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            )}
 
             <View style={styles.fila}>
               <MaterialIcons name="home" size={18} color={colors.primary} />

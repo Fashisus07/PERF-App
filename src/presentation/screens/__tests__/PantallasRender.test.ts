@@ -193,7 +193,7 @@ describe('Renderizado de pantallas y componentes UI (.tsx)', () => {
       }),
     );
 
-    expect(html).toContain('Paso 3 de 3');
+    expect(html).toContain('Paso 2 de 2');
     expect(html).toContain('Copito');
     expect(html).toContain('Conejo');
     expect(html).toContain('Control: Pendiente');

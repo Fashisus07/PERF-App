@@ -261,14 +261,14 @@ export function EditarCasoScreen({ route, navigation }: Props) {
             {valEspecie === 'Otro' && (
               <View style={{ gap: 8, marginTop: 8 }}>
                 <Text style={styles.label}>¿Qué animal doméstico es? *</Text>
-                <View style={styles.chipsRow}>
+                <View style={styles.sugerencias}>
                   {ESPECIES_OTRO_SUGERIDAS.map((sug) => {
                     const act = valEspecieDetalle.trim().toLowerCase() === sug.toLowerCase();
                     return (
                       <Pressable
                         key={sug}
-                        style={[styles.chip, act && styles.chipActivo]}
-                        onPress={() => setEspecieDetalle(sug)}
+                        style={[styles.chip, styles.chipSugerida, act && styles.chipActivo]}
+                        onPress={() => setEspecieDetalle(act ? '' : sug)}
                       >
                         <Text style={[styles.chipText, act && styles.chipTextActivo]}>{sug}</Text>
                       </Pressable>
@@ -537,6 +537,9 @@ const styles = StyleSheet.create({
   },
   textArea: { minHeight: 76 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Cada sugerencia ocupa lo que mide su palabra y las que no entran bajan de fila.
+  chipSugerida: { flex: 0, paddingHorizontal: 16 },
   chip: {
     flex: 1,
     minWidth: 72,

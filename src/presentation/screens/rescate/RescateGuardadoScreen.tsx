@@ -1,5 +1,6 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { especieLegible } from '../../../domain/models/Caso';
 import { borradorVacio } from '../../../domain/models/Rescate';
@@ -11,14 +12,25 @@ import { useCasoStore } from '../../stores/useCasoStore';
 import { useCaso } from '../../hooks/useCaso';
 import { colors, fonts } from '../../theme';
 import { AvatarPerfil } from './BarraRescate';
+import { AgregarHermanos } from './AgregarHermanos';
 
-type Params = { casoId: string; sinConexion: boolean };
+type Params = { casoId: string; sinConexion: boolean; hermanos?: string[]; faltaron?: string[] };
 
 export function RescateGuardadoScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
   const p = route?.params;
   const { caso } = useCaso(p?.casoId ?? '');
   const umbral = useCasoStore((s) => s.umbralDias);
+  // Se deja libre el alto del teclado para que no tape el campo de nombres.
+  const [altoTeclado, setAltoTeclado] = useState(0);
+  useEffect(() => {
+    const abre = Keyboard.addListener('keyboardDidShow', (e) => setAltoTeclado(e.endCoordinates.height));
+    const cierra = Keyboard.addListener('keyboardDidHide', () => setAltoTeclado(0));
+    return () => {
+      abre.remove();
+      cierra.remove();
+    };
+  }, []);
   if (!p || !caso) return <View style={styles.screen} />;
 
   // "Sincronizado" solo si el caso ya está en la base central; si no, queda pendiente de subir.
@@ -35,7 +47,7 @@ export function RescateGuardadoScreen({ route, navigation }: { route?: { params?
         tituloColor={colors.primary}
         derecha={<AvatarPerfil />}
       />
-      <ScrollView contentContainerStyle={[styles.main, { paddingBottom: 32 + bottom }]}>
+      <ScrollView contentContainerStyle={[styles.main, { paddingBottom: 32 + bottom + altoTeclado }]} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <View style={styles.anillo}>
             <View style={styles.check}>
@@ -118,11 +130,17 @@ export function RescateGuardadoScreen({ route, navigation }: { route?: { params?
             <MaterialIcons name="assignment" size={20} color="#fff" />
             <Text style={styles.primarioText}>Ir a la lista de casos</Text>
           </Pressable>
+          {!!p.hermanos?.length && (
+            <Text style={styles.subtitulo}>También se guardaron sus hermanos: {p.hermanos.join(', ')}.</Text>
+          )}
+          {!!p.faltaron?.length && (
+            <Text style={styles.subtitulo}>No se pudieron guardar: {p.faltaron.join(', ')}. Agregalos acá abajo.</Text>
+          )}
+          <AgregarHermanos caso={caso} />
           <Pressable
             style={styles.secundarioRel}
             onPress={() =>
               navigation?.replace?.('NuevoRescate', {
-                paso: 1,
                 borrador: {
                   ...borradorVacio(),
                   especie: caso.especie,

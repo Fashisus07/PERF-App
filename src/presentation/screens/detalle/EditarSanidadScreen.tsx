@@ -652,7 +652,7 @@ export function EditarSanidadScreen({ route, navigation }: Props) {
                 <Pressable
                   key={opcion}
                   style={[styles.chip, activo && styles.chipActivo]}
-                  onPress={() => setCastrado(opcion)}
+                  onPress={() => setCastrado(activo ? 'PENDIENTE' : opcion)}
                 >
                   {activo && <MaterialIcons name="check" size={16} color={colors.onPrimary} />}
                   <Text style={[styles.chipText, activo && styles.chipTextActivo]}>
@@ -687,7 +687,7 @@ export function EditarSanidadScreen({ route, navigation }: Props) {
                       activo && styles.radioItemActivo,
                       activo && esPositivo && styles.radioItemUrgente,
                     ]}
-                    onPress={() => setVirales(opcion)}
+                    onPress={() => setVirales(activo ? 'PENDIENTE' : opcion)}
                   >
                     <View style={[styles.radioDot, activo && styles.radioDotActivo]}>
                       {activo && <View style={styles.radioDotInner} />}
@@ -735,7 +735,7 @@ export function EditarSanidadScreen({ route, navigation }: Props) {
                             activo && styles.radioItemActivo,
                             activo && esPos && styles.radioItemUrgente,
                           ]}
-                          onPress={() => setTestsDraft((prev) => ({ ...prev, [t.id]: res }))}
+                          onPress={() => setTestsDraft((prev) => ({ ...prev, [t.id]: activo ? 'PENDIENTE' : res }))}
                         >
                           <Text
                             style={[

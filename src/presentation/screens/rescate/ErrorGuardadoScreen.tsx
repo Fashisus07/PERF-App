@@ -25,7 +25,7 @@ export function ErrorGuardadoScreen({ route, navigation }: { route?: { params?: 
   if (!p) return <View style={styles.screen} />;
   const b = p.borrador;
 
-  const volverAlFormulario = () => navigation?.replace?.('NuevoRescate', { borrador: b, paso: 2 });
+  const volverAlFormulario = () => navigation?.replace?.('NuevoRescate', { borrador: b });
 
   const reintentar = async () => {
     setReintentando(true);
