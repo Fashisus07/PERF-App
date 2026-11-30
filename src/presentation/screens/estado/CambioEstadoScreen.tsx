@@ -12,6 +12,7 @@ import {
 } from '../../../domain/models/Caso';
 import { calcularPrioridadCasoUseCase } from '../../../domain/usecases/CalcularPrioridadCasoUseCase';
 import { estadoRequiereDestino } from '../../../domain/usecases/CambiarEstadoCaso';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { obtenerAjustes } from '../../hooks/useAjustes';
@@ -42,7 +43,7 @@ export function CambioEstadoScreen({ route, navigation }: Props) {
   const { bottom } = useSafeAreaInsets();
   const online = useOnline();
   const cambiarEstado = useCambiarEstado();
-  const { caso } = useCaso(route?.params?.casoId ?? '');
+  const { caso, cargando } = useCaso(route?.params?.casoId ?? '');
   const [elegido, setElegido] = useState<EstadoCaso | null>(null);
   const [destino, setDestino] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -59,11 +60,33 @@ export function CambioEstadoScreen({ route, navigation }: Props) {
       .catch(() => {});
   }, []);
 
+  if (cargando && !caso) {
+    return (
+      <ResultadoFallback
+        titulo="Cambiar Estado"
+        onBack={() => navigation?.goBack?.()}
+        cargando
+        mensajeCarga="Cargando la ficha del caso…"
+      />
+    );
+  }
+
   if (!caso) {
     return (
-      <View style={styles.screen}>
-        <StackHeader titulo="Cambiar Estado" onBack={() => navigation?.goBack?.()} />
-      </View>
+      <ResultadoFallback
+        titulo="Cambiar Estado"
+        onBack={() => navigation?.goBack?.()}
+        errorTitulo="No pudimos cargar el caso"
+        errorMensaje="La ficha del caso no está disponible en este dispositivo. Volvé a la lista para abrirla nuevamente."
+        acciones={[
+          {
+            etiqueta: 'Volver a Casos activos',
+            onPress: () => navigation?.popTo?.('Main', { screen: 'Casos' }),
+            icono: 'assignment',
+            principal: true,
+          },
+        ]}
+      />
     );
   }
 
@@ -133,7 +156,8 @@ export function CambioEstadoScreen({ route, navigation }: Props) {
         vulnerabilidad: !esCierre ? vulnActiva : undefined,
         sinConexion: !online,
       });
-      navigation?.navigate?.('ConfirmacionCambio', {
+      // replace evita volver al formulario ya guardado y duplicar el evento del historial.
+      navigation?.replace?.('ConfirmacionCambio', {
         casoId: caso.id,
         anterior: actual,
         nuevo: elegido,

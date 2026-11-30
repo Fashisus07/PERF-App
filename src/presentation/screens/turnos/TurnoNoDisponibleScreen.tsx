@@ -13,6 +13,7 @@ import {
   SolicitudTurno,
 } from '../../../domain/models/Turno';
 import { CupoNoDisponible } from '../../../domain/usecases/AgendarTurno';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { UrgenciaBadge } from '../../components/UrgenciaBadge';
@@ -30,15 +31,89 @@ type Params = {
 export function TurnoNoDisponibleScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
   const p = route?.params;
-  const { caso } = useCaso(p?.solicitud.casoId ?? '');
+  const { caso, cargando: cargandoCaso } = useCaso(p?.solicitud.casoId ?? '');
   const [clinica, setClinica] = useState<Clinica>();
+  const [cargandoClinica, setCargandoClinica] = useState(true);
   const [eligiendo, setEligiendo] = useState<string | null>(null);
 
   useEffect(() => {
-    obtenerClinicas().then((cs) => setClinica(cs.find((c) => c.id === p?.solicitud.clinicaId)));
+    const clinicaId = p?.solicitud.clinicaId;
+    if (!clinicaId) {
+      setClinica(undefined);
+      setCargandoClinica(false);
+      return;
+    }
+
+    let activo = true;
+    setCargandoClinica(true);
+    obtenerClinicas()
+      .then((cs) => {
+        if (activo) setClinica(cs.find((c) => c.id === clinicaId));
+      })
+      .catch(() => {
+        if (activo) setClinica(undefined);
+      })
+      .finally(() => {
+        if (activo) setCargandoClinica(false);
+      });
+
+    return () => {
+      activo = false;
+    };
   }, [p?.solicitud.clinicaId]);
 
-  if (!p || !caso || !clinica) return <View style={styles.screen} />;
+  const volverATurnos = () => navigation?.popTo?.('Main', { screen: 'Turnos' });
+
+  if (!p) {
+    return (
+      <ResultadoFallback
+        titulo="Triaje médico"
+        icono="close"
+        onBack={volverATurnos}
+        errorTitulo="No pudimos mostrar las alternativas"
+        errorMensaje="Faltan los datos de la solicitud. Volvé a agendar el turno desde la ficha del caso."
+        acciones={[{ etiqueta: 'Volver a Turnos', onPress: volverATurnos, icono: 'event', principal: true }]}
+      />
+    );
+  }
+
+  if ((cargandoCaso && !caso) || (cargandoClinica && !clinica)) {
+    return (
+      <ResultadoFallback
+        titulo="Triaje médico"
+        icono="close"
+        onBack={volverATurnos}
+        cargando
+        mensajeCarga="Buscando alternativas de turno…"
+      />
+    );
+  }
+
+  if (!caso) {
+    return (
+      <ResultadoFallback
+        titulo="Triaje médico"
+        icono="close"
+        onBack={volverATurnos}
+        errorTitulo="No pudimos cargar el caso"
+        errorMensaje="La ficha del caso no está disponible en este dispositivo, por lo que no podemos mostrar alternativas."
+        acciones={[{ etiqueta: 'Volver a Turnos', onPress: volverATurnos, icono: 'event', principal: true }]}
+      />
+    );
+  }
+
+  if (!clinica) {
+    return (
+      <ResultadoFallback
+        titulo="Triaje médico"
+        icono="close"
+        onBack={volverATurnos}
+        errorTitulo="No encontramos la clínica"
+        errorMensaje="La clínica de esta solicitud ya no está disponible. Volvé a agendar el turno para elegir otra."
+        acciones={[{ etiqueta: 'Volver a Turnos', onPress: volverATurnos, icono: 'event', principal: true }]}
+      />
+    );
+  }
 
   const pedido = new Date(p.solicitud.fecha);
   const volverALaFicha = () => navigation?.popTo?.('DetalleCaso', { casoId: caso.id });

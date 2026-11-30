@@ -2,6 +2,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EstadoCaso, ETIQUETA_ESTADO } from '../../../domain/models/Caso';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { useCaso } from '../../hooks/useCaso';
@@ -21,9 +22,58 @@ type Params = {
 export function ConfirmacionCambioScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
   const p = route?.params;
-  const { caso } = useCaso(p?.casoId ?? '');
+  const { caso, cargando, recargar } = useCaso(p?.casoId ?? '');
 
-  if (!p || !caso) return <View style={styles.screen} />;
+  const volverCasos = () => {
+    if (navigation?.popTo) {
+      try {
+        navigation.popTo('Main', { screen: 'Casos' });
+        return;
+      } catch {}
+    }
+    navigation?.navigate?.('Main', { screen: 'Casos' });
+  };
+
+  if (!p?.casoId || !p.anterior || !p.nuevo) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Cambio De Estado"
+        icono="close"
+        onBack={volverCasos}
+        errorTitulo="No pudimos mostrar el cambio"
+        errorMensaje="Faltan los datos del cambio de estado. Volvé a la ficha del caso para revisar su situación actual."
+        acciones={[{ etiqueta: 'Volver a Casos activos', onPress: volverCasos, icono: 'assignment', principal: true }]}
+      />
+    );
+  }
+
+  if (cargando && !caso) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Cambio De Estado"
+        icono="close"
+        onBack={volverCasos}
+        cargando
+        mensajeCarga="Cargando la ficha del caso…"
+      />
+    );
+  }
+
+  if (!caso) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Cambio De Estado"
+        icono="close"
+        onBack={volverCasos}
+        errorTitulo="No pudimos cargar el caso"
+        errorMensaje="La ficha del caso no está disponible en este dispositivo. El cambio ya fue guardado; podés verificarlo en la lista."
+        acciones={[
+          { etiqueta: 'Reintentar', onPress: recargar, icono: 'refresh', principal: true },
+          { etiqueta: 'Volver a Casos activos', onPress: volverCasos, icono: 'assignment' },
+        ]}
+      />
+    );
+  }
 
   const info = infoEstado(p.nuevo);
   const verFicha = () => {
@@ -34,16 +84,6 @@ export function ConfirmacionCambioScreen({ route, navigation }: { route?: { para
       } catch {}
     }
     navigation?.navigate?.('DetalleCaso', { casoId: caso.id, estadoActualizado: true });
-  };
-
-  const volverCasos = () => {
-    if (navigation?.popTo) {
-      try {
-        navigation.popTo('Main');
-        return;
-      } catch {}
-    }
-    navigation?.navigate?.('Main');
   };
 
   return (

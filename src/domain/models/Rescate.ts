@@ -78,6 +78,31 @@ export const borradorVacio = (): BorradorRescate => ({
 
 // ─── Validaciones del asistente ───
 
+// Indica si el usuario cargó algo más allá de los valores por defecto del formulario.
+// Se usa para pedir confirmación antes de descartar un borrador con datos.
+export function borradorTieneDatos(b: BorradorRescate): boolean {
+  const vacio = borradorVacio();
+  const estaVacio = (valor: unknown) =>
+    valor === undefined || valor === null || (typeof valor === 'string' && valor.trim() === '');
+
+  return (Object.keys(vacio) as (keyof BorradorRescate)[]).some((clave) => {
+    const actual = b[clave];
+    const inicial = vacio[clave];
+
+    if (estaVacio(actual) && estaVacio(inicial)) return false;
+    if (typeof actual === 'string' && typeof inicial === 'string') return actual.trim() !== inicial.trim();
+    if (Array.isArray(actual)) return actual.length > 0;
+    if (actual !== null && typeof actual === 'object') {
+      if (inicial !== null && typeof inicial === 'object') {
+        return Object.keys(actual).length !== Object.keys(inicial).length ||
+          Object.entries(actual).some(([k, v]) => (inicial as Record<string, unknown>)[k] !== v);
+      }
+      return true;
+    }
+    return actual !== inicial;
+  });
+}
+
 export function faltantesDelRescate(b: BorradorRescate): string[] {
   const faltan: string[] = [];
   if (!b.nombreProvisorio.trim()) faltan.push('el nombre provisorio');

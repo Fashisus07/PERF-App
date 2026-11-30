@@ -41,19 +41,53 @@ export function useTurnos() {
 // Un turno recién agendado con su clínica y su caso (para la pantalla de confirmación).
 export function useTurnoCompleto(turnoId: string) {
   const [datos, setDatos] = useState<{ turno: Turno; clinica: Clinica; caso: Caso } | null>(null);
+  const [cargando, setCargando] = useState(!!turnoId);
+  const [intento, setIntento] = useState(0);
+
   useFocusEffect(
     useCallback(() => {
-      Promise.all([
-        turnoRepository.obtenerTurnos(),
-        turnoRepository.obtenerClinicas(),
-        casoRepository.obtenerActivos(),
-      ]).then(([ts, cs, lista]) => {
-        const turno = ts.find((t) => t.id === turnoId);
-        const clinica = cs.find((c) => c.id === (turno?.centroVeterinarioId || (turno as any)?.clinicaId));
-        const caso = lista.find((c) => c.id === turno?.casoId);
-        setDatos(turno && clinica && caso ? { turno, clinica, caso } : null);
-      });
-    }, [turnoId])
+      if (!turnoId) {
+        setDatos(null);
+        setCargando(false);
+        return;
+      }
+
+      let activo = true;
+      setCargando(true);
+
+      const cargar = async () => {
+        try {
+          const [turnos, clinicas] = await Promise.all([
+            turnoRepository.obtenerTurnos(),
+            turnoRepository.obtenerClinicas(),
+          ]);
+          if (!activo) return;
+
+          const turno = turnos.find((t) => t.id === turnoId);
+          const clinica = clinicas.find(
+            (c) => c.id === (turno?.centroVeterinarioId || (turno as any)?.clinicaId)
+          );
+          // obtenerPorId incluye casos archivados, para que la confirmación no quede vacía.
+          const caso = turno ? await casoRepository.obtenerPorId(turno.casoId) : undefined;
+          if (!activo) return;
+
+          setDatos(turno && clinica && caso ? { turno, clinica, caso } : null);
+        } catch {
+          if (activo) setDatos(null);
+        } finally {
+          if (activo) setCargando(false);
+        }
+      };
+
+      cargar();
+
+      return () => {
+        activo = false;
+      };
+    }, [turnoId, intento])
   );
-  return datos;
+
+  const recargar = useCallback(() => setIntento((n) => n + 1), []);
+
+  return { datos, cargando, recargar };
 }

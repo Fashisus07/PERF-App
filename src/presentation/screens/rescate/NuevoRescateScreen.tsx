@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { usePreventRemove } from '@react-navigation/native';
+import { useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BorradorRescate, borradorVacio } from '../../../domain/models/Rescate';
+import { BorradorRescate, borradorTieneDatos, borradorVacio } from '../../../domain/models/Rescate';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegistrarRescate } from '../../hooks/useRegistrarRescate';
 import { colors } from '../../theme';
@@ -22,17 +23,92 @@ export function NuevoRescateScreen({ route, navigation }: { route?: { params?: P
   const [paso, setPaso] = useState<1 | 2 | 3>(route?.params?.paso ?? 1);
   const [borrador, setBorrador] = useState<BorradorRescate>(route?.params?.borrador ?? borradorVacio());
   const [guardando, setGuardando] = useState(false);
+  // Refs para que la guarda de salida vea el valor actual aunque el evento ocurra antes del render.
+  const guardandoRef = useRef(false);
+  const cancelarRef = useRef(false);
+  const alertaAbiertaRef = useRef(false);
+  const saliendoRef = useRef(false);
 
   const actualizar = (cambios: Partial<BorradorRescate>) => setBorrador((b) => ({ ...b, ...cambios }));
 
+  const confirmarDescarte = (accion: any) => {
+    if (alertaAbiertaRef.current) return;
+    alertaAbiertaRef.current = true;
+    Alert.alert(
+      '¿Descartar rescate?',
+      'Vas a perder los datos que cargaste en este formulario.',
+      [
+        {
+          text: 'Seguir completando',
+          style: 'cancel',
+          onPress: () => {
+            alertaAbiertaRef.current = false;
+          },
+        },
+        {
+          text: 'Descartar',
+          style: 'destructive',
+          onPress: () => {
+            alertaAbiertaRef.current = false;
+            navigation?.dispatch?.(accion);
+          },
+        },
+      ],
+      {
+        cancelable: true,
+        onDismiss: () => {
+          alertaAbiertaRef.current = false;
+        },
+      }
+    );
+  };
+
+  // El back del sistema retrocede un paso; el botón Cancelar sale del asistente con confirmación.
+  usePreventRemove(true, ({ data }) => {
+    const desdeCancelar = cancelarRef.current;
+    cancelarRef.current = false;
+
+    // Salidas propias (guardado exitoso o error): dejamos pasar la acción.
+    if (saliendoRef.current) {
+      saliendoRef.current = false;
+      navigation?.dispatch?.(data.action);
+      return;
+    }
+
+    // Mientras se guarda, bloqueamos cualquier intento de salir.
+    if (guardandoRef.current) return;
+
+    if (!desdeCancelar && paso > 1) {
+      setPaso((actual) => (actual > 1 ? ((actual - 1) as 1 | 2 | 3) : actual));
+      return;
+    }
+
+    if (borradorTieneDatos(borrador)) {
+      confirmarDescarte(data.action);
+      return;
+    }
+
+    navigation?.dispatch?.(data.action);
+  });
+
+  const cancelar = () => {
+    if (guardandoRef.current) return;
+    cancelarRef.current = true;
+    navigation?.goBack?.();
+  };
+
   const guardar = async () => {
+    guardandoRef.current = true;
     setGuardando(true);
     try {
       const caso = await registrar.ejecutar(borrador, !online);
+      saliendoRef.current = true;
       navigation?.replace?.('RescateGuardado', { casoId: caso.id, sinConexion: !online });
     } catch (e) {
+      saliendoRef.current = true;
       navigation?.replace?.('ErrorGuardado', { borrador, motivo: e instanceof Error ? e.message : undefined });
     } finally {
+      guardandoRef.current = false;
       setGuardando(false);
     }
   };
@@ -43,7 +119,7 @@ export function NuevoRescateScreen({ route, navigation }: { route?: { params?: P
       <EncabezadoRescate
         titulo={titulo}
         subtitulo={paso === 1 ? 'Paso 1 de 3' : undefined}
-        onCancelar={() => navigation?.goBack?.()}
+        onCancelar={cancelar}
       />
       {paso === 1 ? (
         <PasoFoto

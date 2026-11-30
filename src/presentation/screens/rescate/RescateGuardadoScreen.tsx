@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { especieLegible } from '../../../domain/models/Caso';
 import { borradorVacio } from '../../../domain/models/Rescate';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { UrgenciaBadge } from '../../components/UrgenciaBadge';
@@ -17,14 +18,53 @@ type Params = { casoId: string; sinConexion: boolean };
 export function RescateGuardadoScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
   const p = route?.params;
-  const { caso } = useCaso(p?.casoId ?? '');
+  const { caso, cargando, recargar } = useCaso(p?.casoId ?? '');
   const umbral = useCasoStore((s) => s.umbralDias);
-  if (!p || !caso) return <View style={styles.screen} />;
+  const irALista = () => navigation?.popTo?.('Main', { screen: 'Casos' });
+
+  if (!p?.casoId) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Rescate"
+        icono="close"
+        onBack={irALista}
+        errorTitulo="No pudimos mostrar el rescate"
+        errorMensaje="Faltan los datos del caso guardado. Volvé a la lista para verificar si quedó registrado."
+        acciones={[{ etiqueta: 'Ir a la lista de casos', onPress: irALista, icono: 'assignment', principal: true }]}
+      />
+    );
+  }
+
+  if (cargando && !caso) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Rescate"
+        icono="close"
+        onBack={irALista}
+        cargando
+        mensajeCarga="Cargando el rescate guardado…"
+      />
+    );
+  }
+
+  if (!caso) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Rescate"
+        icono="close"
+        onBack={irALista}
+        errorTitulo="No pudimos cargar el rescate"
+        errorMensaje="El caso no está disponible en este dispositivo o faltan datos para mostrarlo."
+        acciones={[
+          { etiqueta: 'Reintentar', onPress: recargar, icono: 'refresh', principal: true },
+          { etiqueta: 'Ir a la lista de casos', onPress: irALista, icono: 'assignment' },
+        ]}
+      />
+    );
+  }
 
   // "Sincronizado" solo si el caso ya está en la base central; si no, queda pendiente de subir.
   const pendiente = p.sinConexion || caso.syncStatus !== 'SYNCED';
-
-  const irALista = () => navigation?.popTo?.('Main');
 
   return (
     <View style={styles.screen}>

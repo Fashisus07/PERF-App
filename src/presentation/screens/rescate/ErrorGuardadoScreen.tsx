@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BorradorRescate } from '../../../domain/models/Rescate';
 import { ETIQUETA_ESPECIE } from '../../../domain/models/Caso';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { useOnline } from '../../hooks/useOnline';
 import { useRegistrarRescate } from '../../hooks/useRegistrarRescate';
@@ -22,7 +23,28 @@ export function ErrorGuardadoScreen({ route, navigation }: { route?: { params?: 
   const [reintentando, setReintentando] = useState(false);
   const [falloOtraVez, setFalloOtraVez] = useState(false);
   const p = route?.params;
-  if (!p) return <View style={styles.screen} />;
+  const volverALista = () => navigation?.popTo?.('Main', { screen: 'Casos' });
+
+  if (!p?.borrador) {
+    return (
+      <ResultadoFallback
+        titulo="Contingencia Ingreso Urgente"
+        icono="close"
+        onBack={volverALista}
+        errorTitulo="No pudimos recuperar el borrador"
+        errorMensaje="El borrador del rescate no está disponible en esta pantalla. Podés volver a la lista de casos o iniciar un rescate nuevo."
+        acciones={[
+          { etiqueta: 'Volver a la lista de casos', onPress: volverALista, icono: 'assignment', principal: true },
+          {
+            etiqueta: 'Registrar un rescate nuevo',
+            onPress: () => navigation?.replace?.('NuevoRescate'),
+            icono: 'add-circle-outline',
+          },
+        ]}
+      />
+    );
+  }
+
   const b = p.borrador;
 
   const volverAlFormulario = () => navigation?.replace?.('NuevoRescate', { borrador: b, paso: 2 });

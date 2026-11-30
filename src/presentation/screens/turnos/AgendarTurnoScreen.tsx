@@ -42,7 +42,7 @@ type Props = { route?: { params?: { casoId?: string } }; navigation?: any };
 
 export function AgendarTurnoScreen({ route, navigation }: Props) {
   const { bottom } = useSafeAreaInsets();
-  const { casos } = useCasos();
+  const { casos, cargando: cargandoCasos, error: errorCasos, recargar: recargarCasos } = useCasos();
   const [casoId, setCasoId] = useState<string | undefined>(route?.params?.casoId);
   const [clinicas, setClinicas] = useState<Clinica[]>([]);
   const [clinicaId, setClinicaId] = useState('patitas');
@@ -54,6 +54,8 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
   const [recordatorioMin, setRecordatorioMin] = useState<number>(RECORDATORIO_POR_DEFECTO_MIN);
   const [guardando, setGuardando] = useState(false);
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  // Evita mostrar "No hay casos" durante el primer render, antes de que corra la carga.
+  const [esperandoCasos, setEsperandoCasos] = useState(true);
 
   useEffect(() => {
     obtenerClinicas().then((lista) => {
@@ -66,6 +68,10 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
     obtenerAjustes().then((a) => setRecordatorioMin(a.recordatorioMinutos));
   }, []);
 
+  useEffect(() => {
+    if (!cargandoCasos) setEsperandoCasos(false);
+  }, [cargandoCasos]);
+
   const ahora = new Date();
   const dias = [0, 1, 2].map((n) => sumarDias(ahora, n));
   const fechaDia = dias[dia];
@@ -73,6 +79,11 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
   const clinica = clinicas.find((c) => c.id === clinicaId);
   const horariosDelCentro = horariosDeClinica(clinica);
   const diaHabilitado = !clinica || atiendeEnFecha(clinica, fechaDia);
+  const cargandoLista = cargandoCasos || (esperandoCasos && casos.length === 0 && !errorCasos);
+  const sinCasosActivos = !cargandoLista && !errorCasos && casos.length === 0;
+  // El caso con el que se abrió la pantalla puede haberse archivado mientras tanto.
+  const casoPedidoInactivo =
+    !!route?.params?.casoId && !cargandoLista && !casos.some((c) => c.id === route?.params?.casoId);
 
   // Hoy no se pueden elegir horarios que ya pasaron.
   const horaPasada = (h: string) => mismoDia(fechaDia, ahora) && conHora(fechaDia, h).getTime() <= ahora.getTime();
@@ -150,7 +161,7 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
                   <Text style={styles.prioridadText}>{caso.esUrgente ? 'Caso urgente' : 'Atención regular'}</Text>
                 </View>
               </View>
-              {!route?.params?.casoId && (
+              {(!route?.params?.casoId || casoPedidoInactivo) && (
                 <Pressable onPress={() => setCasoId(undefined)} hitSlop={8}>
                   <Text style={styles.link}>Cambiar</Text>
                 </Pressable>
@@ -160,18 +171,65 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
         ) : (
           <View style={styles.card}>
             <Text style={styles.seccion}>¿Para qué caso es el turno?</Text>
-            {casos.length === 0 && <ActivityIndicator color={colors.primary} />}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {casos.map((c) => (
-                <Pressable key={c.id} style={styles.casoOpcion} onPress={() => setCasoId(c.id)} accessibilityRole="button">
-                  <Image
-                    source={fotoCasoSource(c)}
-                    style={styles.casoOpcionFoto}
-                  />
-                  <Text style={styles.casoOpcionNombre}>{c.nombreProvisorio}</Text>
+
+            {casoPedidoInactivo && casos.length > 0 && (
+              <View style={styles.avisoCaso}>
+                <MaterialIcons name="info-outline" size={18} color={colors.atencion} />
+                <Text style={styles.avisoCasoText}>
+                  El caso solicitado ya no está activo. Elegí otro caso para el turno.
+                </Text>
+              </View>
+            )}
+
+            {cargandoLista ? (
+              <View style={styles.casoEstado}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.casoEstadoTexto}>Cargando casos activos…</Text>
+              </View>
+            ) : errorCasos ? (
+              <View style={styles.casoEstado}>
+                <MaterialIcons name="cloud-off" size={28} color={colors.textMuted} />
+                <Text style={styles.casoEstadoTitulo}>No pudimos cargar los casos</Text>
+                <Text style={styles.casoEstadoTexto}>Revisá tu conexión o intentá nuevamente.</Text>
+                <Pressable style={styles.casoEstadoBoton} onPress={recargarCasos} accessibilityRole="button">
+                  <MaterialIcons name="refresh" size={16} color="#fff" />
+                  <Text style={styles.casoEstadoBotonTexto}>Reintentar</Text>
                 </Pressable>
-              ))}
-            </ScrollView>
+              </View>
+            ) : sinCasosActivos ? (
+              <View style={styles.casoEstado}>
+                <View style={styles.casoEstadoIcono}>
+                  <MaterialIcons name="pets" size={30} color={colors.atencion} />
+                </View>
+                <Text style={styles.casoEstadoTitulo}>No hay casos activos</Text>
+                <Text style={styles.casoEstadoTexto}>
+                  Para agendar un turno primero tenés que registrar un rescate. Los casos archivados no aparecen en la agenda.
+                </Text>
+                <Pressable
+                  style={styles.casoEstadoBoton}
+                  onPress={() => navigation?.replace?.('NuevoRescate')}
+                  accessibilityRole="button"
+                >
+                  <MaterialIcons name="add" size={18} color="#fff" />
+                  <Text style={styles.casoEstadoBotonTexto}>Registrar rescate</Text>
+                </Pressable>
+                <Pressable style={styles.casoEstadoVolver} onPress={() => navigation?.goBack?.()}>
+                  <Text style={styles.link}>Volver</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {casos.map((c) => (
+                  <Pressable key={c.id} style={styles.casoOpcion} onPress={() => setCasoId(c.id)} accessibilityRole="button">
+                    <Image
+                      source={fotoCasoSource(c)}
+                      style={styles.casoOpcionFoto}
+                    />
+                    <Text style={styles.casoOpcionNombre}>{c.nombreProvisorio}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
           </View>
         )}
 
@@ -338,7 +396,19 @@ export function AgendarTurnoScreen({ route, navigation }: Props) {
         <Pressable style={[styles.cta, !completo && styles.ctaGris]} disabled={!completo || guardando} onPress={confirmar}>
           {guardando ? <ActivityIndicator color="#fff" /> : <MaterialIcons name="event-available" size={20} color="#fff" />}
           <Text style={styles.ctaText}>
-            {!caso ? 'Elegí un caso' : !clinica ? 'Falta cargar veterinaria' : !diaHabilitado ? 'Ese día no atiende' : !hora ? 'Elegí un horario' : 'Confirmar turno'}
+            {!caso
+              ? cargandoLista
+                ? 'Cargando casos…'
+                : sinCasosActivos
+                  ? 'Sin casos activos'
+                  : 'Elegí un caso'
+              : !clinica
+                ? 'Falta cargar veterinaria'
+                : !diaHabilitado
+                  ? 'Ese día no atiende'
+                  : !hora
+                    ? 'Elegí un horario'
+                    : 'Confirmar turno'}
           </Text>
         </Pressable>
       </View>
@@ -391,6 +461,41 @@ const styles = StyleSheet.create({
   casoOpcionFoto: { width: 56, height: 56, borderRadius: 9999 },
   casoOpcionNombre: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
   link: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary },
+
+  casoEstado: { alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 8 },
+  casoEstadoIcono: {
+    width: 64,
+    height: 64,
+    borderRadius: 9999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+    backgroundColor: colors.emptyCircle,
+  },
+  casoEstadoTitulo: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, textAlign: 'center' },
+  casoEstadoTexto: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
+  casoEstadoBoton: {
+    marginTop: 4,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    borderRadius: 9999,
+    backgroundColor: colors.primary,
+  },
+  casoEstadoBotonTexto: { fontFamily: fonts.semibold, fontSize: 14, color: '#fff' },
+  casoEstadoVolver: { paddingVertical: 6 },
+  avisoCaso: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: colors.atencionBg,
+  },
+  avisoCasoText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colors.atencionText },
 
   bloque: { gap: 10 },
   seccionRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

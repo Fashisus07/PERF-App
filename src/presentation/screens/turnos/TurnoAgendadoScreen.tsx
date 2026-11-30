@@ -2,6 +2,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ETIQUETA_MOTIVO, etiquetaDia, etiquetaRecordatorio, diaLargo, horaDe, mismoDia, sumarDias } from '../../../domain/models/Turno';
+import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { UrgenciaBadge } from '../../components/UrgenciaBadge';
@@ -18,8 +19,50 @@ const marcaCalendario = (d: Date) =>
 
 export function TurnoAgendadoScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
-  const datos = useTurnoCompleto(route?.params?.turnoId ?? '');
-  if (!datos) return <View style={styles.screen} />;
+  const params = route?.params;
+  const { datos, cargando, recargar } = useTurnoCompleto(params?.turnoId ?? '');
+  const irALista = () => navigation?.popTo?.('Main', { screen: 'Turnos' });
+
+  if (!params?.turnoId) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Turno"
+        icono="close"
+        onBack={irALista}
+        errorTitulo="No pudimos mostrar el turno"
+        errorMensaje="Faltan los datos del turno agendado. Volvé a la lista para verificar si quedó registrado."
+        acciones={[{ etiqueta: 'Ir a la lista de turnos', onPress: irALista, icono: 'event', principal: true }]}
+      />
+    );
+  }
+
+  if (cargando && !datos) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Turno"
+        icono="close"
+        onBack={irALista}
+        cargando
+        mensajeCarga="Cargando el turno agendado…"
+      />
+    );
+  }
+
+  if (!datos) {
+    return (
+      <ResultadoFallback
+        titulo="Confirmación De Turno"
+        icono="close"
+        onBack={irALista}
+        errorTitulo="No pudimos cargar el turno"
+        errorMensaje="El turno no está disponible en este dispositivo o faltan datos para mostrarlo."
+        acciones={[
+          { etiqueta: 'Reintentar', onPress: recargar, icono: 'refresh', principal: true },
+          { etiqueta: 'Ir a la lista de turnos', onPress: irALista, icono: 'event' },
+        ]}
+      />
+    );
+  }
 
   const { turno, clinica, caso } = datos;
   const ahora = new Date();
@@ -27,7 +70,6 @@ export function TurnoAgendadoScreen({ route, navigation }: { route?: { params?: 
   const manana = mismoDia(fecha, sumarDias(ahora, 1));
   const diaTexto = manana ? `Mañana, ${diaLargo(fecha)}` : etiquetaDia(fecha, ahora) === 'Hoy' ? `Hoy, ${diaLargo(fecha)}` : diaLargo(fecha);
 
-  const irALista = () => navigation?.popTo?.('Main', { screen: 'Turnos' });
   const agregarACalendario = () => {
     const fin = new Date(fecha.getTime() + 45 * 60 * 1000);
     Linking.openURL(
