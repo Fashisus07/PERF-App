@@ -25,7 +25,13 @@ export function CasoCard({ caso, onPress }: { caso: Caso; onPress?: () => void }
   const nombresPorId = new Map(todosCasos.map((c) => [c.id, c.nombreProvisorio]));
   const primeraRel =
     caso.relaciones && caso.relaciones.length > 0
-      ? etiquetaRelacionParaCaso(caso.relaciones[0], caso.id, nombresPorId)
+      ? etiquetaRelacionParaCaso(
+          // Si el caso tiene camada con nombre, es lo que se muestra en la tarjeta.
+          caso.relaciones.find((r) => r.casoOrigenId === caso.id && r.tipoRelacion === 'CAMADA_DE' && !r.casoDestinoId) ??
+            caso.relaciones[0],
+          caso.id,
+          nombresPorId
+        )
       : null;
 
   return (

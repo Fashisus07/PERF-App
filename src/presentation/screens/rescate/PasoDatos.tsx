@@ -41,6 +41,7 @@ type Props = {
   borrador: BorradorRescate;
   onCambio: (cambios: Partial<BorradorRescate>) => void;
   onContinuar: () => void;
+  onCambiarCantidad?: () => void;
 };
 
 const ESPECIES: { key: Especie; emoji: string }[] = [
@@ -74,7 +75,10 @@ const VULNERABILIDADES: { key: Vulnerabilidad; label: string; desc: string; icon
 
 const RESULTADOS_TEST_OPCIONES: ResultadoTestViral[] = ['PENDIENTE', 'NEGATIVO', 'POSITIVO', 'NO_APLICA'];
 
-export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
+export function PasoDatos({ borrador: b, onCambio, onContinuar, onCambiarCantidad }: Props) {
+  const esCamada = b.camada !== undefined;
+  // En una camada cada sección de salud dice de qué animal es.
+  const deQuien = esCamada ? ` · ${b.nombreProvisorio.trim() || 'Animal 1'}` : '';
   const gps = useUbicacion();
   const casosExistentes = useCasoStore((s) => s.casos);
   const obtenerCoordinadores = useCasoStore((s) => s.obtenerCoordinadores);
@@ -92,7 +96,7 @@ export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
     });
   }, []);
   const problemaHermanos =
-    problemaConHermanos(b) ?? (fechasHermanosMal.length ? 'Revisá las fechas de desparasitación de los hermanos.' : null);
+    problemaConHermanos(b) ?? (fechasHermanosMal.length ? 'Revisá las fechas de desparasitación de los otros animales.' : null);
 
   useEffect(() => {
     obtenerCoordinadores()
@@ -161,8 +165,34 @@ export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
         <SegmentosPaso paso={1} total={2} />
       </View>
 
+      {!!onCambiarCantidad && (
+        <Pressable style={styles.cambiarCantidad} onPress={onCambiarCantidad} accessibilityRole="button">
+          <MaterialIcons name={esCamada ? 'group' : 'pets'} size={18} color={colors.primary} />
+          <Text style={styles.campoLabel}>{esCamada ? 'Más de un animal' : 'Un solo animal'} · Cambiar</Text>
+        </Pressable>
+      )}
+
+      {esCamada && (
+        <View style={styles.card}>
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Nombre de la camada *</Text>
+            <TextInput
+              style={[styles.input, intento && !b.camada?.trim() && styles.inputError]}
+              placeholder="Ej: Los del techo"
+              placeholderTextColor={colors.placeholder}
+              value={b.camada}
+              onChangeText={(camada) => onCambio({ camada })}
+            />
+            <Text style={styles.coordenadasTexto}>
+              Cada animal tiene su propia ficha. El lugar, el tránsito, el coordinador y la historia se cargan una vez.
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* Tarjeta de Identificación */}
       <View style={styles.card}>
+        {esCamada && <Text style={styles.seccionTitulo}>Animal 1</Text>}
         <FotoAnimal uri={b.fotoUri} onCambio={(fotoUri) => onCambio({ fotoUri })}>
           <Text style={styles.campoLabel}>Nombre provisorio del animal *</Text>
           <TextInput
@@ -236,43 +266,47 @@ export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
           />
         </View>
 
-        {/* Hermanos: se guardan junto con este caso, uno por nombre */}
-        <View style={styles.campo}>
-          <Text style={styles.campoLabel}>Hermanos de la camada (opcional)</Text>
-          <FichasHermanos
-            hermanos={b.hermanos ?? []}
-            especie={b.especie ?? 'Gato'}
-            edadComun={b.edadEstimada}
-            onCambio={(hermanos) => onCambio({ hermanos })}
-            onFechasValidas={validarFechasHermano}
-          />
-        </View>
+        {/* Los demás de la camada: se guardan junto con este caso, cada uno con su ficha */}
+        {esCamada && (
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Los demás animales de la camada *</Text>
+            <FichasHermanos
+              hermanos={b.hermanos ?? []}
+              especie={b.especie ?? 'Gato'}
+              edadComun={b.edadEstimada}
+              onCambio={(hermanos) => onCambio({ hermanos })}
+              onFechasValidas={validarFechasHermano}
+            />
+          </View>
+        )}
 
         {/* Parentesco / vínculos con otros animales (opcional) */}
-        <View style={styles.campo}>
-          <Text style={styles.campoLabel}>Parentesco / Camada con otros animales (opcional)</Text>
-          <SelectorRelacionesAnimal
-            relaciones={b.relacionesIniciales ?? []}
-            casosDisponibles={casosExistentes}
-            onAgregar={(rel) =>
-              onCambio({
-                relacionesIniciales: [...(b.relacionesIniciales ?? []), rel],
-              })
-            }
-            onQuitar={(idx) =>
-              onCambio({
-                relacionesIniciales: (b.relacionesIniciales ?? []).filter((_, i) => i !== idx),
-              })
-            }
-          />
-        </View>
+        {(esCamada || !!b.relacionesIniciales?.length) && (
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Parentesco / Camada con otros animales (opcional)</Text>
+            <SelectorRelacionesAnimal
+              relaciones={b.relacionesIniciales ?? []}
+              casosDisponibles={casosExistentes}
+              onAgregar={(rel) =>
+                onCambio({
+                  relacionesIniciales: [...(b.relacionesIniciales ?? []), rel],
+                })
+              }
+              onQuitar={(idx) =>
+                onCambio({
+                  relacionesIniciales: (b.relacionesIniciales ?? []).filter((_, i) => i !== idx),
+                })
+              }
+            />
+          </View>
+        )}
       </View>
 
       {/* Evaluación de Urgencia y Triaje Clínico */}
       <View style={styles.card}>
         <View style={styles.seccionHeader}>
           <MaterialIcons name="medical-services" size={20} color={colors.primary} />
-          <Text style={styles.seccionTitulo}>Triaje y Priorización Multicriterio</Text>
+          <Text style={styles.seccionTitulo}>Triaje y Priorización{deQuien}</Text>
         </View>
 
         {/* Banner de Prioridad Calculada en Vivo */}
@@ -521,7 +555,7 @@ export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
       <View style={styles.card}>
         <View style={styles.seccionHeader}>
           <MaterialIcons name="healing" size={20} color={colors.primary} />
-          <Text style={styles.seccionTitulo}>Ficha Sanitaria Inicial</Text>
+          <Text style={styles.seccionTitulo}>Ficha Sanitaria Inicial{deQuien}</Text>
         </View>
 
         <View style={styles.campo}>
@@ -683,6 +717,7 @@ export function PasoDatos({ borrador: b, onCambio, onContinuar }: Props) {
 }
 
 const styles = StyleSheet.create({
+  cambiarCantidad: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   root: { flex: 1, backgroundColor: colors.background },
   container: { padding: 16, paddingBottom: 60, gap: 14 },
   stepper: { gap: 8, marginBottom: 4 },

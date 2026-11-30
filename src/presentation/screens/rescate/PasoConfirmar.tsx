@@ -99,11 +99,23 @@ export function PasoConfirmar({ borrador: b, sinConexion, guardando, onVolver, o
               </View>
             </View>
 
+            {!!b.camada?.trim() && (
+              <View style={styles.fila}>
+                <MaterialIcons name="group" size={18} color={colors.primary} />
+                <View style={styles.filaInfo}>
+                  <Text style={styles.filaLabel}>Camada</Text>
+                  <Text style={styles.filaValor}>
+                    {b.camada.trim()} · {1 + (b.hermanos?.length ?? 0)} fichas, una por animal
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {!!b.hermanos?.length && (
               <View style={styles.fila}>
                 <MaterialIcons name="group-add" size={18} color={colors.primary} />
                 <View style={styles.filaInfo}>
-                  <Text style={styles.filaLabel}>Hermanos que se crean</Text>
+                  <Text style={styles.filaLabel}>Además de {nombre}</Text>
                   {b.hermanos.map((h) => (
                     <Text key={h.id} style={styles.filaValor}>
                       {h.nombre}: {resumenFichaHermano(h, b.especie ?? 'Gato')}

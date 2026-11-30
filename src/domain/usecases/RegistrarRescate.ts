@@ -81,7 +81,11 @@ export class RegistrarRescate {
       ahora
     );
 
-    const relaciones: RelacionAnimal[] = (b.relacionesIniciales ?? [])
+    // La camada va como un vínculo más en la ficha de cada animal: así se sincroniza sin cambiar la base.
+    const camada = b.camada?.trim()
+      ? [{ tipoRelacion: 'CAMADA_DE' as const, casoDestinoId: null, nombreDestino: b.camada.trim() }]
+      : [];
+    const relaciones: RelacionAnimal[] = [...camada, ...(b.relacionesIniciales ?? [])]
       .filter((r) => r.nombreDestino.trim().length > 0)
       .map((r) => ({
         id: generarUUID(),

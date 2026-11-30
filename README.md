@@ -365,18 +365,19 @@ El archivo queda en `android/app/build/outputs/apk/release/app-release.apk` (uno
   - Accesos directos para agendar turno o solicitar cambio de estado.
 
 ### 3. Flujo "Nuevo Rescate" (`presentation/screens/rescate/`)
-Asistente guiado de 2 pasos con barra de progreso superior (`BarraRescate`):
+Antes del asistente, un rescate nuevo pregunta **"¿Cuántos animales rescataste?"** (`ElegirCantidad`): uno solo o más de uno. Después viene el asistente guiado de 2 pasos con barra de progreso superior (`BarraRescate`):
 - **Paso 1: Datos del Animal (`PasoDatos`)**
   - Foto de cada animal (`FotoAnimal`), opcional: cámara del teléfono o galería (`expo-image-picker`).
-  - Registro individual por animal: nombre provisorio, especie (`Gato`, `Perro`, `Otro` con detalle libre y sugerencias), edad estimada, parentesco/camada opcional con otros animales, estado visible y temperamento.
-  - **Hermanos de la camada** (`FichasHermanos`): se suman con **"Agregar hermano"** y cada uno tiene su nombre, foto e informe; se crea un caso por animal, vinculado al primero. La salud no se copia de uno a otro.
+  - Registro individual por animal: nombre provisorio, especie (`Gato`, `Perro`, `Otro` con detalle libre y sugerencias), edad estimada, estado visible y temperamento.
+  - **Camada** (si son varios): lleva nombre y al menos 2 animales. Se suman con **"Agregar otro animal"** (`FichasHermanos`), cada uno con su nombre, foto e informe; se crea un caso por animal. La salud no se copia de uno a otro. El nombre se guarda como vínculo "Camada de" sin caso destino en cada ficha. El parentesco con otros animales es opcional.
   - Preguntas de triaje que calculan automáticamente la urgencia del caso según la especie.
   - Botón **"Capturar GPS puntual"**: obtiene coordenadas GPS mediante `expo-location` y resuelve calle y barrio sin guardar coordenadas crudas en el campo barrio.
 - **Paso 2: Confirmación (`PasoConfirmar`)**
   - Resumen completo de la información antes de guardar.
 - **Pantallas de Resultado:**
-  - `RescateGuardadoScreen`: confirmación con botón **"Registrar familiar / camada de ..."** para encadenar rescates emparentados sin recargar barrio ni tránsito, y **"Agregar hermanos de ..."** para sumar varios solo con sus nombres.
+  - `RescateGuardadoScreen`: en una camada ofrece **"Registrar familiar / camada de ..."** y **"Agregar hermanos de ..."**; con un animal solo no se pregunta por otros.
   - `ErrorGuardadoScreen`: manejo de fallos con opción de reintentar sin perder los datos ingresados.
+  - En el detalle de un animal sin camada, **"Agregar a una camada"** (`AgregarACamada`) lo suma a una camada con nombre ya existente.
 
 ### 4. Cambio de Estado (`presentation/screens/estado/`)
 - **`CambioEstadoScreen`**: Flujo para actualizar la situación del animal entre los estados disponibles:

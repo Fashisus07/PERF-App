@@ -62,7 +62,7 @@ export function FichasHermanos({ hermanos, especie, edadComun, onCambio, onFecha
         const abierto = abierta === id;
         // La foto sola no cuenta como informe cargado.
         const conInforme = Object.keys(ficha).some((k) => k !== 'fotoUri');
-        const titulo = nombre.trim() || `Hermano ${i + 1}`;
+        const titulo = nombre.trim() || `Animal ${i + 2}`;
         return (
           <View key={id} style={styles.tarjeta}>
             <Pressable
@@ -83,7 +83,7 @@ export function FichasHermanos({ hermanos, especie, edadComun, onCambio, onFecha
             {abierto && (
               <>
                 <View style={styles.identidad}>
-                  <FotoAnimal uri={ficha.fotoUri} onCambio={(fotoUri) => cambiar(id, { fotoUri })} etiqueta="del hermano">
+                  <FotoAnimal uri={ficha.fotoUri} onCambio={(fotoUri) => cambiar(id, { fotoUri })} etiqueta="del animal">
                     <Text style={styles.label}>Nombre *</Text>
                     <TextInput
                       style={styles.input}
@@ -114,7 +114,7 @@ export function FichasHermanos({ hermanos, especie, edadComun, onCambio, onFecha
       })}
       <Pressable style={styles.agregar} onPress={agregar} accessibilityRole="button">
         <MaterialIcons name="add" size={20} color={colors.primary} />
-        <Text style={styles.agregarTexto}>Agregar hermano</Text>
+        <Text style={styles.agregarTexto}>Agregar otro animal</Text>
       </Pressable>
     </View>
   );

@@ -1,5 +1,5 @@
 import { Caso } from '../Caso';
-import { borradoresDeHermanos, problemaConHermanos, separarNombres } from '../Rescate';
+import { borradorVacio, camadasConNombre, borradoresDeHermanos, faltantesDelRescate, problemaConHermanos, separarNombres } from '../Rescate';
 
 const caso = {
   id: 'caso-mora',
@@ -37,6 +37,33 @@ describe('Agregar hermanos', () => {
     expect(coco.virales).toBe('PENDIENTE');
     expect(coco.gravedadClinica).toBe('MODERADA');
     expect(coco.esUrgente).toBe(false);
+  });
+
+  test('una camada pide nombre y al menos dos animales', () => {
+    expect(problemaConHermanos({ nombreProvisorio: 'Mora', camada: 'Techo', hermanos: [] })).toContain('al menos 2');
+    expect(faltantesDelRescate({ ...borradorVacio(), camada: ' ' })).toContain('el nombre de la camada');
+    expect(faltantesDelRescate(borradorVacio())).not.toContain('el nombre de la camada');
+  });
+
+  test('los demás animales heredan el nombre de la camada', () => {
+    const conCamada = {
+      ...caso,
+      relaciones: [
+        { id: 'r1', casoOrigenId: caso.id, tipoRelacion: 'CAMADA_DE' as const, casoDestinoId: null, nombreDestino: 'Techo', updatedAt: 1 },
+      ],
+    };
+    expect(borradoresDeHermanos(conCamada, ['Lolo'])[0].camada).toBe('Techo');
+    expect(borradoresDeHermanos(caso, ['Lolo'])[0].camada).toBeUndefined();
+  });
+
+  test('lista cada camada con nombre una sola vez', () => {
+    const en = (id: string, camada: string) => ({
+      id,
+      relaciones: [
+        { id: `r${id}`, casoOrigenId: id, tipoRelacion: 'CAMADA_DE' as const, casoDestinoId: null, nombreDestino: camada, updatedAt: 1 },
+      ],
+    });
+    expect(camadasConNombre([en('a', 'Techo'), en('b', 'Techo'), en('c', 'Plaza'), caso])).toEqual(['Plaza', 'Techo']);
   });
 
   test('cada hermano copia lo compartido y queda vinculado al caso original', () => {

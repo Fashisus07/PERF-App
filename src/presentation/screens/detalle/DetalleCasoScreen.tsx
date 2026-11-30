@@ -1,3 +1,4 @@
+import { AgregarACamada } from './AgregarACamada';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
@@ -530,6 +531,7 @@ export function DetalleCasoScreen({ route, navigation }: Props) {
               Sin vínculos familiares registrados. Tocá "Vincular" para asociar padres, hijos o hermanos de camada.
             </Text>
           )}
+          <AgregarACamada key={caso.id} caso={caso} />
         </View>
 
         {/* Hogar de Tránsito */}

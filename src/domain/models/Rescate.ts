@@ -35,9 +35,12 @@ export const claveHermano = (nombre: string) => nombre.trim().toLowerCase();
 export type HermanoBorrador = FichaHermano & { id: string; nombre: string };
 
 /** Cada hermano necesita un nombre propio, distinto del resto y del primero. */
-export function problemaConHermanos(b: Pick<BorradorRescate, 'nombreProvisorio' | 'hermanos'>): string | null {
+export function problemaConHermanos(
+  b: Pick<BorradorRescate, 'nombreProvisorio' | 'hermanos' | 'camada'>
+): string | null {
   const hermanos = b.hermanos ?? [];
-  if (hermanos.some((h) => !h.nombre.trim())) return 'Ponele nombre a cada hermano, o quitalo.';
+  if (b.camada !== undefined && !hermanos.length) return 'Una camada tiene al menos 2 animales: agregá otro.';
+  if (hermanos.some((h) => !h.nombre.trim())) return 'Ponele nombre a cada animal, o quitalo.';
   const nombres = [b.nombreProvisorio, ...hermanos.map((h) => h.nombre)].map(claveHermano).filter(Boolean);
   return new Set(nombres).size < nombres.length ? 'Hay dos animales con el mismo nombre.' : null;
 }
@@ -74,6 +77,8 @@ export interface BorradorRescate {
   gravedadClinica: GravedadClinica;
   vulnerabilidad: Vulnerabilidad;
   esUrgente: boolean;
+  /** Nombre de la camada. Sin definir = rescate de un solo animal. */
+  camada?: string;
   /** Hermanos agregados en la ficha, cada uno con su informe: se crea un caso por cada uno. */
   hermanos?: HermanoBorrador[];
 }
@@ -111,6 +116,7 @@ export const borradorVacio = (): BorradorRescate => ({
 
 export function faltantesDelRescate(b: BorradorRescate): string[] {
   const faltan: string[] = [];
+  if (b.camada !== undefined && !b.camada.trim()) faltan.push('el nombre de la camada');
   if (!b.nombreProvisorio.trim()) faltan.push('el nombre provisorio');
   if (!b.especie) faltan.push('la especie');
   if (b.especie === 'Otro' && !b.especieDetalle?.trim()) faltan.push('qué animal doméstico es');
@@ -147,6 +153,19 @@ export function separarNombres(texto: string): string[] {
   return nombres.filter((n, i) => nombres.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i);
 }
 
+/** El nombre de camada que lleva este caso, si tiene: un vínculo "Camada de" que no apunta a otro caso. */
+export function nombreDeCamada(caso: Pick<Caso, 'id' | 'relaciones'>): string | null {
+  const propia = caso.relaciones?.find(
+    (r) => r.casoOrigenId === caso.id && r.tipoRelacion === 'CAMADA_DE' && !r.casoDestinoId
+  );
+  return propia?.nombreDestino ?? null;
+}
+
+/** Las camadas con nombre que ya existen, sin repetir. */
+export function camadasConNombre(casos: Pick<Caso, 'id' | 'relaciones'>[]): string[] {
+  return [...new Set(casos.map(nombreDeCamada).filter((n): n is string => !!n))].sort();
+}
+
 /**
  * Un borrador por hermano, con lo que la camada comparte (lugar, tránsito, coordinador, historia,
  * edad) y vinculado al caso ya guardado. La salud es de cada animal y arranca pendiente.
@@ -170,6 +189,7 @@ export function borradoresDeHermanos(
     transitoNombre: caso.transito.nombre,
     transitoTelefono: caso.transito.telefono,
     transitoCorreo: caso.transito.correo ?? '',
+    camada: nombreDeCamada(caso) ?? undefined,
     relacionesIniciales: [{ tipoRelacion: 'CAMADA_DE', casoDestinoId: caso.id, nombreDestino: caso.nombreProvisorio }],
     ...fichas[claveHermano(nombreProvisorio)],
     esUrgente: fichas[claveHermano(nombreProvisorio)]?.gravedadClinica === 'CRITICA',

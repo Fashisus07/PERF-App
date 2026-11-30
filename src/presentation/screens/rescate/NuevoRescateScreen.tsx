@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { generarUUID } from '../../../data/local/uuid';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BorradorRescate, borradorVacio, borradoresDeHermanos, claveHermano } from '../../../domain/models/Rescate';
@@ -9,6 +10,7 @@ import { colors } from '../../theme';
 import { EncabezadoRescate } from './BarraRescate';
 import { PasoConfirmar } from './PasoConfirmar';
 import { PasoDatos } from './PasoDatos';
+import { ElegirCantidad } from './ElegirCantidad';
 
 type Params = { borrador?: BorradorRescate };
 
@@ -24,8 +26,22 @@ export function NuevoRescateScreen({ route, navigation }: { route?: { params?: P
   const [confirmando, setConfirmando] = useState(false);
   const [borrador, setBorrador] = useState<BorradorRescate>(route?.params?.borrador ?? borradorVacio());
   const [guardando, setGuardando] = useState(false);
+  // Con un borrador ya armado (reintento o familiar) no se vuelve a preguntar.
+  const [eligiendo, setEligiendo] = useState(!route?.params?.borrador);
 
   const actualizar = (cambios: Partial<BorradorRescate>) => setBorrador((b) => ({ ...b, ...cambios }));
+
+  const elegir = (esCamada: boolean) => {
+    actualizar(
+      esCamada
+        ? {
+            camada: borrador.camada ?? '',
+            hermanos: borrador.hermanos?.length ? borrador.hermanos : [{ id: generarUUID(), nombre: '' }],
+          }
+        : { camada: undefined, hermanos: undefined }
+    );
+    setEligiendo(false);
+  };
 
   const guardar = async () => {
     setGuardando(true);
@@ -74,8 +90,15 @@ export function NuevoRescateScreen({ route, navigation }: { route?: { params?: P
         contentContainerStyle={{ paddingBottom: 24 + bottom }}
         keyboardShouldPersistTaps="handled"
       >
-        {!confirmando ? (
-          <PasoDatos borrador={borrador} onCambio={actualizar} onContinuar={() => setConfirmando(true)} />
+        {eligiendo ? (
+          <ElegirCantidad onElegir={elegir} />
+        ) : !confirmando ? (
+          <PasoDatos
+            borrador={borrador}
+            onCambio={actualizar}
+            onContinuar={() => setConfirmando(true)}
+            onCambiarCantidad={() => setEligiendo(true)}
+          />
         ) : (
           <PasoConfirmar
             borrador={borrador}

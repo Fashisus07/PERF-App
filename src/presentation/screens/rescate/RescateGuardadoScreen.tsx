@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { especieLegible } from '../../../domain/models/Caso';
-import { borradorVacio } from '../../../domain/models/Rescate';
+import { borradorVacio, nombreDeCamada } from '../../../domain/models/Rescate';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
 import { UrgenciaBadge } from '../../components/UrgenciaBadge';
@@ -136,39 +136,43 @@ export function RescateGuardadoScreen({ route, navigation }: { route?: { params?
           {!!p.faltaron?.length && (
             <Text style={styles.subtitulo}>No se pudieron guardar: {p.faltaron.join(', ')}. Agregalos acá abajo.</Text>
           )}
-          <AgregarHermanos caso={caso} />
-          <Pressable
-            style={styles.secundarioRel}
-            onPress={() =>
-              navigation?.replace?.('NuevoRescate', {
-                borrador: {
-                  ...borradorVacio(),
-                  especie: caso.especie,
-                  especieDetalle: caso.especieDetalle ?? '',
-                  barrio: caso.barrio,
-                  coordenadas: caso.coordenadas ?? null,
-                  quienSigueCaso: caso.quienSigueCaso,
-                  coordinadorId: caso.coordinadorId ?? null,
-                  transitoNombre: caso.transito.nombre,
-                  transitoTelefono: caso.transito.telefono,
-                  transitoCorreo: caso.transito.correo ?? '',
-                  historiaOrigen: caso.historiaOrigen,
-                  relacionesIniciales: [
-                    {
-                      tipoRelacion: 'HIJO_DE',
-                      casoDestinoId: caso.id,
-                      nombreDestino: caso.nombreProvisorio,
+          {!!nombreDeCamada(caso) && (
+            <>
+              <AgregarHermanos caso={caso} />
+              <Pressable
+                style={styles.secundarioRel}
+                onPress={() =>
+                  navigation?.replace?.('NuevoRescate', {
+                    borrador: {
+                      ...borradorVacio(),
+                      especie: caso.especie,
+                      especieDetalle: caso.especieDetalle ?? '',
+                      barrio: caso.barrio,
+                      coordenadas: caso.coordenadas ?? null,
+                      quienSigueCaso: caso.quienSigueCaso,
+                      coordinadorId: caso.coordinadorId ?? null,
+                      transitoNombre: caso.transito.nombre,
+                      transitoTelefono: caso.transito.telefono,
+                      transitoCorreo: caso.transito.correo ?? '',
+                      historiaOrigen: caso.historiaOrigen,
+                      relacionesIniciales: [
+                        {
+                          tipoRelacion: 'HIJO_DE',
+                          casoDestinoId: caso.id,
+                          nombreDestino: caso.nombreProvisorio,
+                        },
+                      ],
                     },
-                  ],
-                },
-              })
-            }
-          >
-            <MaterialIcons name="family-restroom" size={18} color={colors.primary} />
-            <Text style={styles.secundarioRelText}>
-              Registrar familiar / camada de {caso.nombreProvisorio}
-            </Text>
-          </Pressable>
+                  })
+                }
+              >
+                <MaterialIcons name="family-restroom" size={18} color={colors.primary} />
+                <Text style={styles.secundarioRelText}>
+                  Registrar familiar / camada de {caso.nombreProvisorio}
+                </Text>
+              </Pressable>
+            </>
+          )}
           <Pressable style={styles.terciario} onPress={() => navigation?.replace?.('NuevoRescate')}>
             <MaterialIcons name="add-circle-outline" size={18} color={colors.textMuted} />
             <Text style={styles.terciarioText}>Registrar otro rescate independiente</Text>
