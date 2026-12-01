@@ -32,6 +32,7 @@ import { UrgenciaBadge } from '../../components/UrgenciaBadge';
 import { esTextoCoordenadas } from '../../hooks/useUbicacion';
 import { obtenerAjustes } from '../../hooks/useAjustes';
 import { useAnimales } from '../../hooks/useAnimales';
+import { useCamadas } from '../../hooks/useCamadas';
 import { abrirWhatsApp } from '../../contacto';
 import { BotonFavorito } from '../../components/BotonFavorito';
 import { formatoFechaCorta, formatoFechaHoraCorta } from '../../../domain/models/Rescate';
@@ -39,6 +40,7 @@ import { useCaso } from '../../hooks/useCaso';
 import { useCasoStore } from '../../stores/useCasoStore';
 import { colors, fonts } from '../../theme';
 import { ESTADOS_CASO, infoEstado } from '../estado/estadosCaso';
+import { AgregarACamada } from './AgregarACamada';
 
 /** "Hoy", "Ayer" o "Hace 5 días (13/11/2026)". */
 function textoUltimaRevision(ms: number): string {
@@ -60,7 +62,8 @@ export function DetalleCasoScreen({ route, navigation }: Props) {
   const casoId = route?.params?.casoId ?? '';
   const { caso, historial, cargando } = useCaso(casoId);
   const { animales } = useAnimales(casoId);
-  const todosCasos = useCasoStore((s) => s.casos);
+  const { grupos, todosCasos } = useCamadas();
+  const grupoDelCaso = grupos.find((g) => g.integrantes.some((i) => i.caso.id === casoId));
   const umbral = useCasoStore((s) => s.umbralDias);
   const [favorito, setFavorito] = useState(false);
   const [aviso, setAviso] = useState(false);
@@ -163,18 +166,25 @@ export function DetalleCasoScreen({ route, navigation }: Props) {
           <Image source={fotoSource} style={styles.heroImg} resizeMode="cover" />
           <View style={styles.badgesRow}>
             <UrgenciaBadge urgencia={urgencia} motivo={calculoLive.motivoUrgencia} grande />
-            <View style={styles.badgeEspera}>
-              <Text style={styles.badgeEsperaText}>
-                {dias} {dias === 1 ? 'día' : 'días'} en espera
-              </Text>
-              <MaterialIcons name="hourglass-top" size={16} color={colors.atencion} />
-            </View>
-            {caso.syncStatus === 'PENDING' && (
-              <View style={styles.badgeSync}>
-                <MaterialIcons name="cloud-queue" size={14} color="#fff" />
-                <Text style={styles.badgeSyncText}>Offline</Text>
+            <View style={styles.badgesRight}>
+              <View style={styles.badgeEspera}>
+                <Text
+                  style={styles.badgeEsperaText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {dias} {dias === 1 ? 'día' : 'días'} en espera
+                </Text>
+                <MaterialIcons name="hourglass-top" size={14} color={colors.atencion} />
               </View>
-            )}
+              {caso.syncStatus === 'PENDING' && (
+                <View style={styles.badgeSync}>
+                  <MaterialIcons name="cloud-queue" size={14} color="#fff" />
+                  <Text style={styles.badgeSyncText}>Offline</Text>
+                </View>
+              )}
+            </View>
           </View>
 
           <View style={styles.nameRow}>
@@ -343,10 +353,11 @@ export function DetalleCasoScreen({ route, navigation }: Props) {
           {calculoLive.factoresMedicos.length > 0 && (
             <View style={styles.factoresBox}>
               <Text style={styles.factoresLabel}>Factores de la ficha médica y operativa:</Text>
-              <View style={styles.factoresChips}>
+              <View style={styles.factoresLista}>
                 {calculoLive.factoresMedicos.map((factor, idx) => (
-                  <View key={idx} style={styles.factorChip}>
-                    <Text style={styles.factorChipText}>{factor}</Text>
+                  <View key={idx} style={styles.factorItem}>
+                    <View style={styles.factorPunto} />
+                    <Text style={styles.factorTexto}>{factor}</Text>
                   </View>
                 ))}
               </View>
@@ -530,6 +541,19 @@ export function DetalleCasoScreen({ route, navigation }: Props) {
               Sin vínculos familiares registrados. Tocá "Vincular" para asociar padres, hijos o hermanos de camada.
             </Text>
           )}
+          {grupoDelCaso && (
+            <Pressable
+              style={[styles.btnEditarSanidad, { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8 }]}
+              onPress={() => navigation?.navigate?.('DetalleCamada', { grupoId: grupoDelCaso.id })}
+              accessibilityRole="button"
+            >
+              <MaterialIcons name="group" size={16} color={colors.primary} />
+              <Text style={styles.btnEditarText}>
+                Ver camada / familia completa ({grupoDelCaso.total})
+              </Text>
+            </Pressable>
+          )}
+          <AgregarACamada key={caso.id} caso={caso} casosDisponibles={todosCasos} />
         </View>
 
         {/* Hogar de Tránsito */}
@@ -752,23 +776,35 @@ const styles = StyleSheet.create({
   heroImg: { width: '100%', height: '100%' },
   badgesRow: {
     position: 'absolute',
-    top: 14,
-    left: 14,
-    right: 14,
+    top: 12,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    rowGap: 6,
+    columnGap: 6,
+  },
+  badgesRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
+    maxWidth: '100%',
   },
   badgeEspera: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
     gap: 4,
     backgroundColor: 'rgba(0,0,0,0.65)',
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 20,
   },
-  badgeEsperaText: { fontFamily: fonts.semibold, fontSize: 12, color: '#fff' },
+  badgeEsperaText: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 11.5, color: '#fff' },
   badgeSync: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1041,31 +1077,39 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   factoresBox: {
-    gap: 6,
-    paddingTop: 2,
+    gap: 8,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
   },
   factoresLabel: {
     fontFamily: fonts.semibold,
-    fontSize: 12,
+    fontSize: 12.5,
     color: colors.textSubtle,
   },
-  factoresChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  factoresLista: {
     gap: 6,
   },
-  factorChip: {
-    backgroundColor: colors.surfaceCard,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+  factorItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
   },
-  factorChipText: {
+  factorPunto: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+    marginTop: 7,
+  },
+  factorTexto: {
+    flex: 1,
     fontFamily: fonts.medium,
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.text,
   },
   btnEditarText: {
     fontFamily: fonts.semibold,

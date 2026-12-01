@@ -1,8 +1,9 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { especieLegible } from '../../../domain/models/Caso';
-import { borradorVacio } from '../../../domain/models/Rescate';
+import { borradorVacio, nombreDeCamada } from '../../../domain/models/Rescate';
 import { ResultadoFallback } from '../../components/ResultadoFallback';
 import { StackHeader } from '../../components/StackHeader';
 import { fotoCasoSource } from '../../components/fotoCaso';
@@ -11,15 +12,26 @@ import { prioridadDeCaso } from '../../../domain/models/Caso';
 import { useCasoStore } from '../../stores/useCasoStore';
 import { useCaso } from '../../hooks/useCaso';
 import { colors, fonts } from '../../theme';
+import { AgregarHermanos } from './AgregarHermanos';
 import { AvatarPerfil } from './BarraRescate';
 
-type Params = { casoId: string; sinConexion: boolean };
+type Params = { casoId: string; sinConexion: boolean; hermanos?: string[]; faltaron?: string[] };
 
 export function RescateGuardadoScreen({ route, navigation }: { route?: { params?: Params }; navigation?: any }) {
   const { bottom } = useSafeAreaInsets();
   const p = route?.params;
   const { caso, cargando, recargar } = useCaso(p?.casoId ?? '');
   const umbral = useCasoStore((s) => s.umbralDias);
+  // Se deja libre el alto del teclado para que no tape el campo de nombres al agregar hermanos.
+  const [altoTeclado, setAltoTeclado] = useState(0);
+  useEffect(() => {
+    const abre = Keyboard.addListener('keyboardDidShow', (e) => setAltoTeclado(e.endCoordinates.height));
+    const cierra = Keyboard.addListener('keyboardDidHide', () => setAltoTeclado(0));
+    return () => {
+      abre.remove();
+      cierra.remove();
+    };
+  }, []);
   const irALista = () => navigation?.popTo?.('Main', { screen: 'Casos' });
 
   if (!p?.casoId) {
@@ -75,7 +87,10 @@ export function RescateGuardadoScreen({ route, navigation }: { route?: { params?
         tituloColor={colors.primary}
         derecha={<AvatarPerfil />}
       />
-      <ScrollView contentContainerStyle={[styles.main, { paddingBottom: 32 + bottom }]}>
+      <ScrollView
+        contentContainerStyle={[styles.main, { paddingBottom: 32 + bottom + altoTeclado }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.hero}>
           <View style={styles.anillo}>
             <View style={styles.check}>
@@ -158,6 +173,13 @@ export function RescateGuardadoScreen({ route, navigation }: { route?: { params?
             <MaterialIcons name="assignment" size={20} color="#fff" />
             <Text style={styles.primarioText}>Ir a la lista de casos</Text>
           </Pressable>
+          {!!p.hermanos?.length && (
+            <Text style={styles.subtitulo}>También se guardaron sus integrantes: {p.hermanos.join(', ')}.</Text>
+          )}
+          {!!p.faltaron?.length && (
+            <Text style={styles.subtitulo}>No se pudieron guardar: {p.faltaron.join(', ')}. Agregalos acá abajo.</Text>
+          )}
+          {!!nombreDeCamada(caso) && <AgregarHermanos caso={caso} />}
           <Pressable
             style={styles.secundarioRel}
             onPress={() =>

@@ -72,7 +72,9 @@ export async function sincronizarFotos(): Promise<ResultadoFotos> {
       const bytes = await respuestaFetch.arrayBuffer();
       const subida = await supabase.storage.from(BUCKET).upload(ruta, bytes, {
         contentType: 'image/jpeg',
-        upsert: true,
+        // Sin sobrescribir: el Storage no permite actualizar. Si un intento anterior ya dejó el
+        // archivo, responde "already exists" y se sigue con los metadatos.
+        upsert: false,
       });
 
       if (subida.error && !/already exists|duplicate/i.test(subida.error.message)) {

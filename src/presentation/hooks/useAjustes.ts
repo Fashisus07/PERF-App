@@ -29,6 +29,7 @@ export function useAjustes() {
         setBorrador(a);
         setResumen(r);
       })
+      .catch(() => {})
       .finally(() => setCargando(false));
   }, []);
 
@@ -44,7 +45,8 @@ export function useAjustes() {
     await useCasoStore.getState().cargarCasos(limpios.umbralUrgenteDias, true);
   };
 
-  const actualizarResumen = () => casoRepository.resumenAlmacenamiento().then(setResumen);
+  const actualizarResumen = () =>
+    casoRepository.resumenAlmacenamiento().then(setResumen).catch(() => {});
 
   return { borrador, cambiar, hayCambios, guardarCambios, resumen, actualizarResumen, cargando };
 }

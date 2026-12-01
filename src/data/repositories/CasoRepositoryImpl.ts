@@ -119,18 +119,19 @@ export class CasoRepositoryImpl implements CasoRepository {
     const db = await getDatabase();
     this.purgadoModoReal = false;
 
+    for (const oldId of IDS_CASOS_MOCK_ANTERIORES) {
+      await db.runAsync('DELETE FROM relaciones_animales WHERE caso_origen_id = ? OR caso_destino_id = ?;', [oldId, oldId]);
+      await db.runAsync('DELETE FROM resultados_tests_animal WHERE caso_id = ?;', [oldId]);
+      await db.runAsync('DELETE FROM animales WHERE caso_id = ?;', [oldId]);
+      await db.runAsync('DELETE FROM turnos WHERE caso_id = ?;', [oldId]);
+      await db.runAsync('DELETE FROM eventos_historial WHERE caso_id = ?;', [oldId]);
+      await db.runAsync('DELETE FROM casos WHERE id = ?;', [oldId]);
+    }
+
     const countResult = await db.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) as count FROM casos;'
     );
     if (!countResult || countResult.count === 0) {
-      for (const oldId of IDS_CASOS_MOCK_ANTERIORES) {
-        await db.runAsync('DELETE FROM resultados_tests_animal WHERE caso_id = ?;', [oldId]);
-        await db.runAsync('DELETE FROM animales WHERE caso_id = ?;', [oldId]);
-        await db.runAsync('DELETE FROM turnos WHERE caso_id = ?;', [oldId]);
-        await db.runAsync('DELETE FROM eventos_historial WHERE caso_id = ?;', [oldId]);
-        await db.runAsync('DELETE FROM casos WHERE id = ?;', [oldId]);
-      }
-
       for (const caso of casosMock) {
         const existe = await db.getFirstAsync<{ id: string }>(
           'SELECT id FROM casos WHERE id = ?;',

@@ -39,23 +39,31 @@ export function AjustesScreen({ navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    candadoActivado().then((activo) => {
-      setCandado(activo);
-      setCandadoInicial(activo);
-    });
-    celularTieneBloqueo().then(setTieneBloqueo);
+    candadoActivado()
+      .then((activo) => {
+        setCandado(activo);
+        setCandadoInicial(activo);
+      })
+      .catch(() => {});
+    celularTieneBloqueo().then(setTieneBloqueo).catch(() => {});
   }, []);
 
   useEffect(() => {
-    authRepository.obtenerVoluntarioActual().then((vol) => {
-      setVoluntario(vol);
-      if (vol?.rol === 'coordinador') cargarPendientes();
-    });
-    const unsubscribe = navigation?.addListener?.('focus', () => {
-      authRepository.obtenerVoluntarioActual().then((vol) => {
+    authRepository
+      .obtenerVoluntarioActual()
+      .then((vol) => {
         setVoluntario(vol);
         if (vol?.rol === 'coordinador') cargarPendientes();
-      });
+      })
+      .catch(() => {});
+    const unsubscribe = navigation?.addListener?.('focus', () => {
+      authRepository
+        .obtenerVoluntarioActual()
+        .then((vol) => {
+          setVoluntario(vol);
+          if (vol?.rol === 'coordinador') cargarPendientes();
+        })
+        .catch(() => {});
       actualizarResumen();
     });
     return unsubscribe;

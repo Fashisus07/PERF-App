@@ -30,6 +30,7 @@ export function useTurnos() {
         setClinicas(r.clinicas);
         setCasosPorId(Object.fromEntries(lista.map((c) => [c.id, c])));
       })
+      .catch(() => {})
       .finally(() => setCargando(false));
   }, []);
 

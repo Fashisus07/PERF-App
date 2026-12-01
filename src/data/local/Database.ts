@@ -5,12 +5,83 @@ import { getWebDatabase } from './WebDatabase';
 
 const DB_NAME = 'perf.db';
 
-let _db: SQLite.SQLiteDatabase | null = null;
+let _dbRaw: SQLite.SQLiteDatabase | null = null;
+let _dbWrapper: SQLite.SQLiteDatabase | null = null;
+let _initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let _cola: Promise<void> = Promise.resolve();
 let _migracionWebHecha = false;
+
+function esErrorDeRecursoCerrado(err: unknown): boolean {
+  const msg = String((err as Error)?.message ?? err ?? '');
+  return (
+    msg.includes('NullPointerException') ||
+    msg.includes('AccessClosedResource') ||
+    msg.includes('already closed') ||
+    msg.includes('NativeDatabase')
+  );
+}
+
+async function abrirYPreparar(): Promise<SQLite.SQLiteDatabase> {
+  if (_dbRaw) return _dbRaw;
+  const raw = await SQLite.openDatabaseAsync(DB_NAME);
+  try {
+    await raw.execAsync('PRAGMA journal_mode = WAL;');
+  } catch {}
+  try {
+    await raw.execAsync('PRAGMA foreign_keys = ON;');
+  } catch {}
+  await crearTablas(raw);
+  await migrarColumnas(raw);
+  _dbRaw = raw;
+  return raw;
+}
+
+async function asegurarRaw(): Promise<SQLite.SQLiteDatabase> {
+  if (_dbRaw) return _dbRaw;
+  _initPromise ??= abrirYPreparar().finally(() => {
+    _initPromise = null;
+  });
+  return _initPromise;
+}
+
+function ejecutarEnCola<T>(operacion: (db: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
+  const tarea = _cola.then(async () => {
+    const db = await asegurarRaw();
+    try {
+      return await operacion(db);
+    } catch (err) {
+      if (!esErrorDeRecursoCerrado(err)) throw err;
+      // Si el handle nativo fue cerrado o invalidado (Fast Refresh o ciclo de vida Android), reabrimos y reintentamos una vez.
+      _dbRaw = null;
+      _initPromise = null;
+      const reabierta = await asegurarRaw();
+      return await operacion(reabierta);
+    }
+  });
+  _cola = tarea.then(
+    () => undefined,
+    () => undefined
+  );
+  return tarea;
+}
+
+function crearWrapper(): SQLite.SQLiteDatabase {
+  return {
+    execAsync: (sql: string) => ejecutarEnCola((db) => db.execAsync(sql)),
+    runAsync: (sql: string, ...params: any[]) =>
+      ejecutarEnCola((db) => (db.runAsync as any)(sql, ...params)),
+    getFirstAsync: <T>(sql: string, ...params: any[]) =>
+      ejecutarEnCola((db) => (db.getFirstAsync as any)(sql, ...params)) as Promise<T | null>,
+    getAllAsync: <T>(sql: string, ...params: any[]) =>
+      ejecutarEnCola((db) => (db.getAllAsync as any)(sql, ...params)) as Promise<T[]>,
+    prepareAsync: (sql: string) => ejecutarEnCola((db) => db.prepareAsync(sql)),
+    closeAsync: () => cerrarDatabase(),
+  } as unknown as SQLite.SQLiteDatabase;
+}
 
 /**
  * Singleton de la base de datos SQLite.
- * Se abre una sola vez y se reutiliza en toda la app.
+ * Serializa inicialización y consultas nativas para evitar carreras en Android (`expo-sqlite`).
  */
 export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (Platform.OS === 'web') {
@@ -24,17 +95,11 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
     return dbCompat;
   }
 
-  if (_db) return _db;
-  _db = await SQLite.openDatabaseAsync(DB_NAME);
-  try {
-    await _db.execAsync('PRAGMA journal_mode = WAL;');
-  } catch {}
-  try {
-    await _db.execAsync('PRAGMA foreign_keys = ON;');
-  } catch {}
-  await crearTablas(_db);
-  await migrarColumnas(_db);
-  return _db;
+  await asegurarRaw();
+  if (!_dbWrapper) {
+    _dbWrapper = crearWrapper();
+  }
+  return _dbWrapper;
 }
 
 /**
@@ -248,8 +313,12 @@ async function migrarColumnas(db: SQLite.SQLiteDatabase): Promise<void> {
  */
 export async function cerrarDatabase(): Promise<void> {
   _migracionWebHecha = false;
-  if (_db) {
-    await _db.closeAsync();
-    _db = null;
+  await _cola.catch(() => {});
+  const raw = _dbRaw;
+  _dbRaw = null;
+  _dbWrapper = null;
+  _initPromise = null;
+  if (raw) {
+    await raw.closeAsync().catch(() => {});
   }
 }

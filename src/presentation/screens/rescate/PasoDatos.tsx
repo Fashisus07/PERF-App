@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -26,7 +26,15 @@ import {
   testsPorEspecie,
   Vulnerabilidad,
 } from '../../../domain/models/Caso';
-import { BorradorRescate, faltantesDelRescate } from '../../../domain/models/Rescate';
+import {
+  BorradorRescate,
+  ETIQUETA_ROL_CAMADA,
+  faltantesDelRescate,
+  OPCIONES_ROL_CAMADA,
+  problemaConHermanos,
+  problemaConRolesCamada,
+  RolEnCamada,
+} from '../../../domain/models/Rescate';
 import { calcularPrioridadCasoUseCase } from '../../../domain/usecases/CalcularPrioridadCasoUseCase';
 import { PlanDesparasitacionCard } from '../../components/PlanDesparasitacionCard';
 import { SelectorRelacionesAnimal } from '../../components/SelectorRelacionesAnimal';
@@ -34,12 +42,14 @@ import { useUbicacion } from '../../hooks/useUbicacion';
 import { useCasoStore } from '../../stores/useCasoStore';
 import { colors, fonts } from '../../theme';
 import { SegmentosPaso } from './BarraRescate';
+import { FichasHermanos } from './FichasHermanos';
 
 type Props = {
   borrador: BorradorRescate;
   onCambio: (cambios: Partial<BorradorRescate>) => void;
   onVolverAFoto: () => void;
   onContinuar: () => void;
+  onCambiarCantidad?: () => void;
 };
 
 const ESPECIES: { key: Especie; emoji: string }[] = [
@@ -73,7 +83,10 @@ const VULNERABILIDADES: { key: Vulnerabilidad; label: string; desc: string; icon
 
 const RESULTADOS_TEST_OPCIONES: ResultadoTestViral[] = ['PENDIENTE', 'NEGATIVO', 'POSITIVO', 'NO_APLICA'];
 
-export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }: Props) {
+export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar, onCambiarCantidad }: Props) {
+  const esCamada = b.camada !== undefined;
+  // En una camada cada sección de salud indica de qué animal es.
+  const deQuien = esCamada ? ` · ${b.nombreProvisorio.trim() || 'Animal 1'}` : '';
   const gps = useUbicacion();
   const casosExistentes = useCasoStore((s) => s.casos);
   const obtenerCoordinadores = useCasoStore((s) => s.obtenerCoordinadores);
@@ -83,6 +96,17 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   const scrollRef = useRef<ScrollView>(null);
   const [avisoGps, setAvisoGps] = useState<string | null>(null);
   const faltan = faltantesDelRescate(b);
+  const [fechasHermanosMal, setFechasHermanosMal] = useState<string[]>([]);
+  const validarFechasHermano = useCallback((clave: string, validas: boolean) => {
+    setFechasHermanosMal((previas) => {
+      if (validas === !previas.includes(clave)) return previas;
+      return validas ? previas.filter((c) => c !== clave) : [...previas, clave];
+    });
+  }, []);
+  const problemaGrupo =
+    problemaConHermanos(b) ??
+    problemaConRolesCamada(b) ??
+    (fechasHermanosMal.length ? 'Revisá las fechas de desparasitación de los otros animales.' : null);
 
   useEffect(() => {
     obtenerCoordinadores()
@@ -132,7 +156,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
   });
 
   const continuar = () => {
-    if (faltan.length || !fechasDespValidas) {
+    if (faltan.length || !fechasDespValidas || problemaGrupo) {
       setIntento(true);
       // El aviso de campos obligatorios está al final del formulario: se lleva la vista hasta ahí.
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
@@ -155,16 +179,46 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
         <SegmentosPaso paso={2} />
       </View>
 
+      {!!onCambiarCantidad && (
+        <Pressable style={styles.cambiarCantidad} onPress={onCambiarCantidad} accessibilityRole="button">
+          <MaterialIcons name={esCamada ? 'group' : 'pets'} size={18} color={colors.primary} />
+          <Text style={styles.campoLabel}>
+            {esCamada ? 'Más de un animal (camada o familia)' : 'Un solo animal'} · Cambiar
+          </Text>
+        </Pressable>
+      )}
+
+      {esCamada && (
+        <View style={styles.card}>
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Nombre de la camada / grupo *</Text>
+            <TextInput
+              style={[styles.input, intento && !b.camada?.trim() && styles.inputError]}
+              placeholder="Ej: Los del techo / Familia de Mora"
+              placeholderTextColor={colors.placeholder}
+              value={b.camada}
+              onChangeText={(camada) => onCambio({ camada })}
+            />
+            <Text style={styles.coordenadasTexto}>
+              Cada animal tiene su propia ficha e informe. El lugar, tránsito, coordinador e historia se cargan una vez, y al final definís la relación de cada integrante.
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* Tarjeta de Identificación */}
       <View style={styles.card}>
+        {esCamada && <Text style={styles.seccionTitulo}>Animal 1</Text>}
         <View style={styles.fotoRow}>
-          {b.fotoUri ? (
-            <Image source={{ uri: b.fotoUri }} style={styles.foto} />
-          ) : (
-            <View style={[styles.foto, styles.fotoVacia]}>
-              <MaterialIcons name="pets" size={32} color={colors.textSubtle} />
-            </View>
-          )}
+          <Pressable onPress={onVolverAFoto} accessibilityLabel="Cambiar foto del Animal 1">
+            {b.fotoUri ? (
+              <Image source={{ uri: b.fotoUri }} style={styles.foto} />
+            ) : (
+              <View style={[styles.foto, styles.fotoVacia]}>
+                <MaterialIcons name="add-a-photo" size={28} color={colors.primary} />
+              </View>
+            )}
+          </Pressable>
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.campoLabel}>Nombre provisorio del animal *</Text>
             <TextInput
@@ -185,7 +239,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
               <Pressable
                 key={key}
                 style={[styles.chip, b.especie === key && styles.chipActivo]}
-                onPress={() => onCambio({ especie: key })}
+                onPress={() => onCambio({ especie: b.especie === key ? null : key })}
               >
                 <Text style={styles.chipEmoji}>{emoji}</Text>
                 <Text
@@ -202,14 +256,14 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
           {b.especie === 'Otro' && (
             <View style={{ gap: 8, marginTop: 6 }}>
               <Text style={styles.campoLabel}>¿Qué animal doméstico es? *</Text>
-              <View style={styles.chipsRow}>
+              <View style={styles.sugerencias}>
                 {ESPECIES_OTRO_SUGERIDAS.map((sug) => {
                   const activa = (b.especieDetalle ?? '').trim().toLowerCase() === sug.toLowerCase();
                   return (
                     <Pressable
                       key={sug}
-                      style={[styles.chip, activa && styles.chipActivo]}
-                      onPress={() => onCambio({ especieDetalle: sug })}
+                      style={[styles.chipSugerida, activa && styles.chipActivo]}
+                      onPress={() => onCambio({ especieDetalle: activa ? '' : sug })}
                     >
                       <Text style={[styles.chipTexto, activa && styles.chipActivoText]}>{sug}</Text>
                     </Pressable>
@@ -239,31 +293,47 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
           />
         </View>
 
-        {/* Parentesco / vínculos con otros animales (opcional) */}
-        <View style={styles.campo}>
-          <Text style={styles.campoLabel}>Parentesco / Camada con otros animales (opcional)</Text>
-          <SelectorRelacionesAnimal
-            relaciones={b.relacionesIniciales ?? []}
-            casosDisponibles={casosExistentes}
-            onAgregar={(rel) =>
-              onCambio({
-                relacionesIniciales: [...(b.relacionesIniciales ?? []), rel],
-              })
-            }
-            onQuitar={(idx) =>
-              onCambio({
-                relacionesIniciales: (b.relacionesIniciales ?? []).filter((_, i) => i !== idx),
-              })
-            }
-          />
-        </View>
+        {/* Los demás de la camada / grupo: se guardan junto con este caso, cada uno con su ficha */}
+        {esCamada && (
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Los demás animales del grupo *</Text>
+            <FichasHermanos
+              hermanos={b.hermanos ?? []}
+              especie={b.especie ?? 'Gato'}
+              edadComun={b.edadEstimada}
+              onCambio={(hermanos) => onCambio({ hermanos })}
+              onFechasValidas={validarFechasHermano}
+            />
+          </View>
+        )}
+
+        {/* Parentesco / vínculos con otros animales ya cargados (opcional) */}
+        {!esCamada && (
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Parentesco con otros animales ya cargados (opcional)</Text>
+            <SelectorRelacionesAnimal
+              relaciones={b.relacionesIniciales ?? []}
+              casosDisponibles={casosExistentes}
+              onAgregar={(rel) =>
+                onCambio({
+                  relacionesIniciales: [...(b.relacionesIniciales ?? []), rel],
+                })
+              }
+              onQuitar={(idx) =>
+                onCambio({
+                  relacionesIniciales: (b.relacionesIniciales ?? []).filter((_, i) => i !== idx),
+                })
+              }
+            />
+          </View>
+        )}
       </View>
 
       {/* Evaluación de Urgencia y Triaje Clínico */}
       <View style={styles.card}>
         <View style={styles.seccionHeader}>
           <MaterialIcons name="medical-services" size={20} color={colors.primary} />
-          <Text style={styles.seccionTitulo}>Triaje y Priorización Multicriterio</Text>
+          <Text style={styles.seccionTitulo}>Triaje y Priorización Multicriterio{deQuien}</Text>
         </View>
 
         {/* Banner de Prioridad Calculada en Vivo */}
@@ -326,7 +396,10 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={g.key}
                   style={[styles.chipTactil, seleccionado && styles.chipTactilActivo]}
-                  onPress={() => onCambio({ gravedadClinica: g.key, esUrgente: g.key === 'CRITICA' })}
+                  onPress={() => {
+                    const gravedadClinica = b.gravedadClinica === g.key ? 'MODERADA' : g.key;
+                    onCambio({ gravedadClinica, esUrgente: gravedadClinica === 'CRITICA' });
+                  }}
                   accessibilityRole="button"
                 >
                   <MaterialIcons
@@ -368,7 +441,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={v.key}
                   style={[styles.chipTactil, seleccionado && styles.chipTactilActivo]}
-                  onPress={() => onCambio({ vulnerabilidad: v.key })}
+                  onPress={() => onCambio({ vulnerabilidad: b.vulnerabilidad === v.key ? 'ESTABLE' : v.key })}
                   accessibilityRole="button"
                 >
                   <MaterialIcons
@@ -465,7 +538,13 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={coord.id}
                   style={[styles.chip, activo && styles.chipActivo]}
-                  onPress={() => onCambio({ quienSigueCaso: coord.nombre, coordinadorId: coord.id })}
+                  onPress={() =>
+                    onCambio(
+                      activo
+                        ? { quienSigueCaso: '', coordinadorId: null }
+                        : { quienSigueCaso: coord.nombre, coordinadorId: coord.id }
+                    )
+                  }
                 >
                   <Text
                     style={[
@@ -509,7 +588,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
       <View style={styles.card}>
         <View style={styles.seccionHeader}>
           <MaterialIcons name="healing" size={20} color={colors.primary} />
-          <Text style={styles.seccionTitulo}>Ficha Sanitaria Inicial</Text>
+          <Text style={styles.seccionTitulo}>Ficha Sanitaria Inicial{deQuien}</Text>
         </View>
 
         <View style={styles.campo}>
@@ -519,7 +598,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
               <Pressable
                 key={opcion}
                 style={[styles.chip, b.castrado === opcion && styles.chipActivo]}
-                onPress={() => onCambio({ castrado: opcion })}
+                onPress={() => onCambio({ castrado: b.castrado === opcion ? 'PENDIENTE' : opcion })}
               >
                 <Text
                   style={[
@@ -542,7 +621,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                 <Pressable
                   key={opcion}
                   style={[styles.chipSmall, b.virales === opcion && styles.chipActivo]}
-                  onPress={() => onCambio({ virales: opcion })}
+                  onPress={() => onCambio({ virales: b.virales === opcion ? 'PENDIENTE' : opcion })}
                 >
                   <Text
                     style={[
@@ -579,7 +658,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
                             onCambio({
                               resultadosTests: {
                                 ...(b.resultadosTests ?? {}),
-                                [t.id]: res,
+                                [t.id]: activo ? 'PENDIENTE' : res,
                               },
                             })
                           }
@@ -650,13 +729,85 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
         </View>
       </View>
 
-      {intento && (faltan.length > 0 || !fechasDespValidas) && (
+      {/* Cierre de camada: aclarar explícitamente la relación de cada animal */}
+      {esCamada && (
+        <View style={styles.card}>
+          <View style={styles.seccionHeader}>
+            <MaterialIcons name="family-restroom" size={20} color={colors.primary} />
+            <Text style={styles.seccionTitulo}>Relación de cada animal en la camada</Text>
+          </View>
+          <Text style={styles.coordenadasTexto}>
+            Aclarará qué vínculo tiene cada integrante. Cría y Hermano/a son roles distintos (ej.: una cría de Pepe no es hermana de Pepe).
+          </Text>
+
+          {[
+            {
+              key: 'principal',
+              nombre: b.nombreProvisorio.trim() || 'Animal 1',
+              rol: (b.rolEnCamada ?? 'HERMANO') as RolEnCamada,
+              onElegir: (rol: RolEnCamada) => onCambio({ rolEnCamada: rol }),
+            },
+            ...(b.hermanos ?? []).map((h, idx) => ({
+              key: h.id,
+              nombre: h.nombre.trim() || `Animal ${idx + 2}`,
+              rol: (h.rolEnCamada ?? 'HERMANO') as RolEnCamada,
+              onElegir: (rol: RolEnCamada) =>
+                onCambio({
+                  hermanos: (b.hermanos ?? []).map((item) =>
+                    item.id === h.id ? { ...item, rolEnCamada: rol } : item
+                  ),
+                }),
+            })),
+          ].map((item) => (
+            <View key={item.key} style={styles.rolBox}>
+              <Text style={styles.rolNombre}>
+                {item.nombre} · <Text style={styles.rolActual}>{ETIQUETA_ROL_CAMADA[item.rol]}</Text>
+              </Text>
+              <View style={styles.sugerencias}>
+                {OPCIONES_ROL_CAMADA.map((op) => {
+                  const sel = item.rol === op.key;
+                  return (
+                    <Pressable
+                      key={op.key}
+                      style={[styles.chipSugerida, sel && styles.chipActivo]}
+                      onPress={() => item.onElegir(op.key)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[styles.chipTexto, sel && styles.chipActivoText]}>{op.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+
+          <View style={styles.campo}>
+            <Text style={styles.campoLabel}>Vínculo adicional con otro animal ya cargado (opcional)</Text>
+            <SelectorRelacionesAnimal
+              relaciones={b.relacionesIniciales ?? []}
+              casosDisponibles={casosExistentes}
+              onAgregar={(rel) =>
+                onCambio({
+                  relacionesIniciales: [...(b.relacionesIniciales ?? []), rel],
+                })
+              }
+              onQuitar={(idx) =>
+                onCambio({
+                  relacionesIniciales: (b.relacionesIniciales ?? []).filter((_, i) => i !== idx),
+                })
+              }
+            />
+          </View>
+        </View>
+      )}
+
+      {intento && (faltan.length > 0 || !fechasDespValidas || !!problemaGrupo) && (
         <View style={styles.errorBox}>
           <MaterialIcons name="error-outline" size={18} color={colors.urgente} />
           <Text style={styles.errorText}>
             {faltan.length > 0
               ? `Completá los campos obligatorios: ${faltan.join(', ')}.`
-              : 'Revisá las fechas exactas de desparasitación (DD/MM/AAAA).'}
+              : problemaGrupo ?? 'Revisá las fechas exactas de desparasitación (DD/MM/AAAA).'}
           </Text>
         </View>
       )}
@@ -671,6 +822,7 @@ export function PasoDatos({ borrador: b, onCambio, onVolverAFoto, onContinuar }:
 }
 
 const styles = StyleSheet.create({
+  cambiarCantidad: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   root: { flex: 1, backgroundColor: colors.background },
   container: { padding: 16, paddingBottom: 60, gap: 14 },
   stepper: { gap: 8, marginBottom: 4 },
@@ -708,7 +860,7 @@ const styles = StyleSheet.create({
   },
   inputMultiline: { minHeight: 64, textAlignVertical: 'top' },
   inputError: { borderWidth: 1, borderColor: colors.urgente },
-  chipsRow: { flexDirection: 'row', gap: 8 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chipsColumna: { gap: 8 },
   chipTactil: {
     minHeight: 52, // Accesible > 48dp
@@ -781,13 +933,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contadorChipText: { fontFamily: fonts.bold, fontSize: 14, color: colors.textMuted },
+  sugerencias: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Cada sugerencia ajusta su ancho al texto (sin flex: 1, que en Web colapsa con flex: 0) y baja de fila si no entra.
+  chipSugerida: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceChip,
+  },
+  rolBox: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceCard },
+  rolNombre: { fontFamily: fonts.bold, fontSize: 14, color: colors.text },
+  rolActual: { color: colors.primary },
   chip: {
     flex: 1,
+    minWidth: 84,
     height: 48, // Accesible > 48dp
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 10,
     borderRadius: 10,
     backgroundColor: colors.surfaceChip,
   },

@@ -41,8 +41,14 @@ export function UrgenciaBadge({
 
   return (
     <View style={[styles.badge, grande && styles.badgeGrande, { backgroundColor: c.bg }]}>
-      <MaterialIcons name={grande ? c.iconGrande : c.icon} size={grande ? 18 : 14} color={c.fg} />
-      <Text style={[styles.text, grande && styles.textGrande, { color: c.fg }]} numberOfLines={1}>
+      <MaterialIcons name={grande ? c.iconGrande : c.icon} size={grande ? 16 : 14} color={c.fg} />
+      <Text
+        style={[styles.text, grande && styles.textGrande, { color: c.fg }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        ellipsizeMode="tail"
+      >
         {texto}
       </Text>
     </View>
@@ -53,21 +59,24 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 9999,
   },
   badgeGrande: {
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   textGrande: {
     fontFamily: fonts.bold,
-    fontSize: 14,
+    fontSize: 12.5,
   },
   text: {
+    flexShrink: 1,
     fontFamily: fonts.semibold,
     fontSize: 12,
   },

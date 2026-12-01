@@ -69,13 +69,14 @@ export class TurnoRepositoryImpl implements TurnoRepository {
       }
     }
 
+    for (const oldTurnoId of IDS_TURNOS_MOCK_ANTERIORES) {
+      await db.runAsync('DELETE FROM turnos WHERE id = ?;', [oldTurnoId]);
+    }
+
     const countResult = await db.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) as count FROM turnos;'
     );
     if (!countResult || countResult.count === 0) {
-      for (const oldTurnoId of IDS_TURNOS_MOCK_ANTERIORES) {
-        await db.runAsync('DELETE FROM turnos WHERE id = ?;', [oldTurnoId]);
-      }
       const iniciales = turnosIniciales();
       for (const t of iniciales) {
         const existe = await db.getFirstAsync<{ id: string }>(

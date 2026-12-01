@@ -8,7 +8,7 @@ import {
   especieLegible,
   testsPorEspecie,
 } from '../../../domain/models/Caso';
-import { BorradorRescate } from '../../../domain/models/Rescate';
+import { BorradorRescate, ETIQUETA_ROL_CAMADA, resumenFichaHermano } from '../../../domain/models/Rescate';
 import { colors, fonts } from '../../theme';
 import { SegmentosPaso } from './BarraRescate';
 
@@ -98,6 +98,35 @@ export function PasoConfirmar({ borrador: b, sinConexion, guardando, onVolver, o
                 )}
               </View>
             </View>
+
+            {!!b.camada?.trim() && (
+              <View style={styles.fila}>
+                <MaterialIcons name="group" size={18} color={colors.primary} />
+                <View style={styles.filaInfo}>
+                  <Text style={styles.filaLabel}>Camada / Grupo</Text>
+                  <Text style={styles.filaValor}>
+                    {b.camada.trim()} · {1 + (b.hermanos?.length ?? 0)} fichas independientes
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {b.camada !== undefined && !!b.hermanos?.length && (
+              <View style={styles.fila}>
+                <MaterialIcons name="family-restroom" size={18} color={colors.primary} />
+                <View style={styles.filaInfo}>
+                  <Text style={styles.filaLabel}>Integrantes y relación confirmada</Text>
+                  <Text style={styles.filaValor}>
+                    {nombre} [{ETIQUETA_ROL_CAMADA[b.rolEnCamada ?? 'HERMANO']}]: {resumenFichaHermano(b, b.especie ?? 'Gato')}
+                  </Text>
+                  {b.hermanos.map((h) => (
+                    <Text key={h.id} style={styles.filaValor}>
+                      {h.nombre} [{ETIQUETA_ROL_CAMADA[h.rolEnCamada ?? 'HERMANO']}]: {resumenFichaHermano(h, b.especie ?? 'Gato')}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            )}
 
             <View style={styles.fila}>
               <MaterialIcons name="home" size={18} color={colors.primary} />

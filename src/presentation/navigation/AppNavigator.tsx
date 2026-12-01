@@ -30,6 +30,8 @@ import { ConfirmacionCambioScreen } from '../screens/estado/ConfirmacionCambioSc
 import { ErrorGuardadoScreen } from '../screens/rescate/ErrorGuardadoScreen';
 import { NuevoRescateScreen } from '../screens/rescate/NuevoRescateScreen';
 import { RescateGuardadoScreen } from '../screens/rescate/RescateGuardadoScreen';
+import { CamadasScreen } from '../screens/camadas/CamadasScreen';
+import { DetalleCamadaScreen } from '../screens/camadas/DetalleCamadaScreen';
 import { CasosScreen } from '../screens/casos/CasosScreen';
 import { AgendarTurnoScreen } from '../screens/turnos/AgendarTurnoScreen';
 import { DirectorioClinicasScreen } from '../screens/turnos/DirectorioClinicasScreen';
@@ -44,6 +46,7 @@ const Stack = createNativeStackNavigator();
 
 const ICONOS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
   Casos: 'pets',
+  Camadas: 'group',
   Turnos: 'event',
   Archivo: 'folder-special',
 };
@@ -74,6 +77,7 @@ function MainTabs() {
   return (
     <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Casos" component={CasosScreen} />
+      <Tab.Screen name="Camadas" component={CamadasScreen} />
       <Tab.Screen name="Turnos" component={TurnosScreen} />
       <Tab.Screen name="Archivo" component={ArchivoScreen} />
     </Tab.Navigator>
@@ -110,11 +114,18 @@ export function AppNavigator() {
     })().catch(() => setRutaInicial('Login'));
 
     // 3. Suscripción a eventos de Supabase Auth (ej. link de recuperación procesado)
+    // En Supabase v2, `SIGNED_IN` también puede dispararse al refrescar token o volver a enfocar la pestaña.
+    // Solo redirigimos a `Main` si la pantalla actual es de autenticación; nunca reseteamos formularios en curso.
+    const rutasAuth = new Set(['Login', 'Registro', 'RecuperarClave']);
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const rutaActual = navigationRef.current?.getCurrentRoute?.()?.name;
       if (event === 'PASSWORD_RECOVERY') {
         setRutaInicial('CambiarClave');
-        navigationRef.current?.navigate?.('CambiarClave');
+        if (rutaActual !== 'CambiarClave') {
+          navigationRef.current?.navigate?.('CambiarClave');
+        }
       } else if (event === 'SIGNED_IN' && session) {
+        if (rutaActual && !rutasAuth.has(rutaActual)) return;
         const voluntario = await authRepository.obtenerVoluntarioActual();
         if (voluntario) {
           setRutaInicial('Main');
@@ -173,6 +184,7 @@ export function AppNavigator() {
         <Stack.Screen name="PerfilDetalle" component={PerfilDetalleScreen} />
         <Stack.Screen name="ColaSincronizacion" component={ColaSincronizacionScreen} />
         <Stack.Screen name="DetalleCaso" component={DetalleCasoScreen} />
+        <Stack.Screen name="DetalleCamada" component={DetalleCamadaScreen} />
         <Stack.Screen name="EditarCaso" component={EditarCasoScreen} />
         <Stack.Screen name="EditarSanidad" component={EditarSanidadScreen} />
         <Stack.Screen name="NuevaNotaHistorial" component={NuevaNotaHistorialScreen} />
